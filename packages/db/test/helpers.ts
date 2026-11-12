@@ -38,24 +38,26 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const owner = { ...ownerBase, database: name };
   const app = { ...appBase, database: name };
 
-  await setupRoles(admin, owner, app);
-  await runMigrations(owner);
+  async function drop() {
+    const c = new pg.Client(adminBase);
+    await c.connect();
+    try {
+      await c.query(`DROP DATABASE IF EXISTS ${c.escapeIdentifier(name)} WITH (FORCE)`);
+    } finally {
+      await c.end();
+    }
+  }
 
-  return {
-    name,
-    admin,
-    owner,
-    app,
-    async drop() {
-      const c = new pg.Client(adminBase);
-      await c.connect();
-      try {
-        await c.query(`DROP DATABASE IF EXISTS ${c.escapeIdentifier(name)} WITH (FORCE)`);
-      } finally {
-        await c.end();
-      }
-    },
-  };
+  try {
+    await setupRoles(admin, owner, app);
+    await runMigrations(owner);
+  } catch (e) {
+    // Nieudane przygotowanie nie może zostawić bazy na serwerze (afterAll nie dostanie jej nazwy).
+    await drop();
+    throw e;
+  }
+
+  return { name, admin, owner, app, drop };
 }
 
 export const SQLSTATE = {

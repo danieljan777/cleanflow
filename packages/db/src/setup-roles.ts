@@ -9,12 +9,20 @@ export interface RoleCredentials {
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
 
 /**
+ * Rola-właściciel funkcji logowania (schemat `auth`). NOLOGIN – nie da się nią połączyć z bazą;
+ * BYPASSRLS – funkcje SECURITY DEFINER muszą znaleźć osobę po e-mailu, zanim znana jest firma.
+ * Nazwa jest stała, bo używa jej migracja `0002_auth.sql` (rola nie ma hasła, więc to nie sekret).
+ */
+export const AUTH_ROLE = "cleanflow_auth";
+
+/**
  * Konfiguruje role i uprawnienia w bazie `admin.database`. Idempotentne – można uruchamiać wielokrotnie.
  *
  * Wykonywane jako superużytkownik (admin), w jednej transakcji:
  * 1. tworzy role owner i app (lub aktualizuje ich atrybuty i hasła),
  * 2. przekazuje bazę oraz istniejące obiekty w schematach public i drizzle roli owner,
- * 3. nadaje app wyłącznie DML (SELECT/INSERT/UPDATE/DELETE), także dla przyszłych tabel.
+ * 3. nadaje app wyłącznie DML (SELECT/INSERT/UPDATE/DELETE), także dla przyszłych tabel,
+ * 4. tworzy rolę AUTH_ROLE i schemat `auth`; app może tylko WYWOŁYWAĆ funkcje z `auth`.
  *
  * Role są obiektami całego serwera PostgreSQL, a ich hasła pochodzą ze środowiska –
  * dlatego ten krok nie jest migracją (hasła nie mogą trafić do repozytorium).
@@ -31,6 +39,9 @@ export async function setupRoles(
   if (owner.user === admin.user || app.user === admin.user) {
     throw new Error("Role owner i app muszą być różne od superużytkownika");
   }
+  if (owner.user === AUTH_ROLE || app.user === AUTH_ROLE) {
+    throw new Error(`Nazwa ${AUTH_ROLE} jest zarezerwowana`);
+  }
 
   const client = new pg.Client(admin);
   await client.connect();
@@ -38,6 +49,7 @@ export async function setupRoles(
   const db = id(admin.database);
   const ownerId = id(owner.user);
   const appId = id(app.user);
+  const authId = id(AUTH_ROLE);
 
   try {
     await client.query("begin");
@@ -113,6 +125,43 @@ export async function setupRoles(
       `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerId} IN SCHEMA public
        GRANT USAGE, SELECT ON SEQUENCES TO ${appId}`,
     );
+
+    // 4. Logowanie: rola AUTH_ROLE i schemat `auth`.
+    const authExists = await client.query("select 1 from pg_roles where rolname = $1", [AUTH_ROLE]);
+    await client.query(
+      `${authExists.rowCount ? "ALTER" : "CREATE"} ROLE ${authId} WITH NOLOGIN NOSUPERUSER
+       NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD NULL`,
+    );
+    // owner (migracje) może przekazać funkcje roli AUTH_ROLE (ALTER FUNCTION … OWNER TO),
+    // ale NIE dziedziczy jej uprawnień (INHERIT FALSE) – BYPASSRLS i tak nie jest dziedziczone.
+    await client.query(`GRANT ${authId} TO ${ownerId} WITH INHERIT FALSE, SET TRUE`);
+
+    await client.query(`CREATE SCHEMA IF NOT EXISTS auth AUTHORIZATION ${ownerId}`);
+    await client.query(`ALTER SCHEMA auth OWNER TO ${ownerId}`);
+    await client.query(`REVOKE ALL ON SCHEMA auth FROM PUBLIC`);
+    await client.query(`REVOKE ALL ON SCHEMA auth FROM ${appId}`);
+    await client.query(`GRANT USAGE ON SCHEMA auth TO ${appId}`);
+    // Nowy właściciel funkcji musi mieć CREATE w jej schemacie.
+    await client.query(`GRANT USAGE, CREATE ON SCHEMA auth TO ${authId}`);
+
+    // Funkcje: domyślnie PostgreSQL daje EXECUTE wszystkim (PUBLIC) – odbieramy to dla funkcji
+    // tworzonych przez owner i nadajemy jawnie tylko app. Bez tego app nie wywoła też
+    // app_current_tenant() używanej w politykach RLS.
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerId} REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`,
+    );
+    for (const schema of ["public", "auth"]) {
+      await client.query(
+        `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerId} IN SCHEMA ${schema}
+         GRANT EXECUTE ON FUNCTIONS TO ${appId}`,
+      );
+      await client.query(`REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ${schema} FROM PUBLIC`);
+      await client.query(`REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ${schema} FROM ${appId}`);
+      await client.query(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA ${schema} TO ${appId}`);
+    }
+    // Tabele w `auth` (dane logowania) – app nie dostaje do nich ŻADNYCH uprawnień.
+    await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA auth FROM PUBLIC`);
+    await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA auth FROM ${appId}`);
 
     await client.query("commit");
   } catch (e) {
