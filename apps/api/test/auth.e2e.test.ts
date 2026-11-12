@@ -165,6 +165,20 @@ describe("POST /auth/register", () => {
     expect(res.body).toEqual({ code: "auth.too_many_attempts" });
     expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
   });
+
+  it("podrabianie X-Forwarded-For NIE omija limitu na IP (API nie ufa temu nagłówkowi)", async () => {
+    // Rewrite Next.js przepuszcza nagłówek klienta bez zmian – gdyby API mu ufało
+    // (trust proxy), każda próba z innym „adresem” omijałaby limit. Zaufanie do proxy
+    // włączamy dopiero przy wdrożeniu, gdy reverse proxy NADPISUJE ten nagłówek.
+    for (let i = 0; i <= LIMITS.registerPerIp.limit; i++) {
+      const res = await http()
+        .post("/auth/register")
+        .set("Origin", ORIGIN)
+        .set("X-Forwarded-For", `10.0.${String(i)}.1`)
+        .send(registration(`xff${String(i)}@x.pl`));
+      expect(res.status).toBe(i < LIMITS.registerPerIp.limit ? 201 : 429);
+    }
+  });
 });
 
 describe("POST /auth/login", () => {

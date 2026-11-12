@@ -2,6 +2,9 @@ packages:
   - "apps/*"
   - "packages/*"
 allowBuilds:
+  # Wszystkie trzy mają gotowe pliki binarne w zależnościach opcjonalnych – skrypt instalacyjny
+  # służy tylko do awaryjnej kompilacji ze źródeł, więc go nie uruchamiamy.
+  "@parcel/watcher": false
   "@swc/core": false
   esbuild: false
 minimumReleaseAgeExclude:

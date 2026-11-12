@@ -34,3 +34,6 @@ test-results/
 
 # Tymczasowe katalogi testu rozbieżności schematu
 .drift-*/
+
+# Next.js – plik generowany (tworzy go `next typegen` / `next build`)
+next-env.d.ts

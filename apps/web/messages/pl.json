@@ -1,0 +1,83 @@
+{
+  "app": {
+    "name": "CleanFlow",
+    "description": "Zlecenia, grafik ekip i faktury dla firm sprzątających",
+    "skipToContent": "Przejdź do treści"
+  },
+  "notFound": {
+    "title": "Nie znaleziono strony",
+    "text": "Strona, której szukasz, nie istnieje albo została przeniesiona.",
+    "back": "Wróć na pulpit"
+  },
+  "globalError": {
+    "title": "Coś poszło nie tak",
+    "text": "Wystąpił nieoczekiwany błąd. Spróbuj ponownie – jeśli problem się powtarza, napisz do nas.",
+    "retry": "Spróbuj ponownie"
+  },
+  "nav": {
+    "label": "Menu główne",
+    "open": "Otwórz menu",
+    "close": "Zamknij menu",
+    "soon": "wkrótce",
+    "dashboard": "Pulpit",
+    "calendar": "Kalendarz",
+    "jobs": "Zlecenia",
+    "clients": "Klienci",
+    "invoices": "Faktury",
+    "settings": "Ustawienia"
+  },
+  "dashboard": {
+    "title": "Pulpit",
+    "welcome": "Witaj w CleanFlow",
+    "intro": "To szkielet aplikacji. Kolejne ekrany – logowanie, kalendarz, zlecenia i faktury – pojawią się w następnych krokach.",
+    "serverStatus": "Połączenie z serwerem",
+    "serverOk": "działa",
+    "serverDown": "brak połączenia",
+    "today": "Dziś jest {date}."
+  },
+  "errors": {
+    "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę.",
+    "network": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",
+    "auth": {
+      "email_taken": "Konto z tym adresem e-mail już istnieje. Zaloguj się albo użyj opcji „Nie pamiętam hasła”.",
+      "invalid_credentials": "Nieprawidłowy e-mail lub hasło.",
+      "invalid_origin": "Żądanie odrzucone ze względów bezpieczeństwa. Odśwież stronę i spróbuj ponownie.",
+      "mfa_already_enabled": "Weryfikacja dwuetapowa jest już włączona.",
+      "mfa_challenge_expired": "Czas na wpisanie kodu minął. Zaloguj się ponownie.",
+      "mfa_code_invalid": "Nieprawidłowy lub już użyty kod.",
+      "mfa_not_enabled": "Weryfikacja dwuetapowa nie jest włączona.",
+      "mfa_setup_expired": "Czas na zeskanowanie kodu QR minął. Zacznij konfigurację od nowa.",
+      "mfa_setup_required": "Aby kontynuować, włącz weryfikację dwuetapową.",
+      "no_active_membership": "Twoje konto nie jest przypisane do żadnej firmy. Skontaktuj się z właścicielem firmy.",
+      "not_a_member": "Nie masz dostępu do tej firmy.",
+      "password_changed_concurrently": "Hasło zostało w międzyczasie zmienione. Spróbuj ponownie.",
+      "reset_token_invalid": "Link do ustawienia hasła jest nieważny, wygasł albo został już użyty. Poproś o nowy.",
+      "too_many_attempts": "Zbyt wiele prób. Spróbuj ponownie później.",
+      "unauthenticated": "Sesja wygasła. Zaloguj się ponownie."
+    },
+    "tenant": {
+      "nip_taken": "Firma z tym numerem NIP jest już zarejestrowana."
+    },
+    "validation": {
+      "failed": "Popraw zaznaczone pola."
+    }
+  },
+  "fieldErrors": {
+    "company_name_required": "Podaj nazwę firmy.",
+    "company_name_too_long": "Nazwa firmy może mieć najwyżej 200 znaków.",
+    "full_name_required": "Podaj imię i nazwisko.",
+    "full_name_too_long": "Imię i nazwisko może mieć najwyżej 200 znaków.",
+    "email_required": "Podaj adres e-mail.",
+    "email_invalid": "To nie wygląda na poprawny adres e-mail.",
+    "email_too_long": "Adres e-mail jest za długi.",
+    "nip_invalid": "Nieprawidłowy NIP – sprawdź cyfry.",
+    "password_required": "Podaj hasło.",
+    "password_too_short": "Hasło musi mieć co najmniej 12 znaków.",
+    "password_too_long": "Hasło może mieć najwyżej 128 znaków.",
+    "password_same_as_current": "Nowe hasło musi różnić się od obecnego.",
+    "reset_token_invalid": "Link do ustawienia hasła jest nieprawidłowy.",
+    "tenant_id_invalid": "Nieprawidłowa firma.",
+    "mfa_code_required": "Wpisz kod.",
+    "mfa_code_invalid": "Kod ma 6 cyfr (z aplikacji) albo 10 znaków (kod zapasowy)."
+  }
+}

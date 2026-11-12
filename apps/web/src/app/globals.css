@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/*
+ * Kolory i kształty z prototypu (docs/prototyp/CleanFlow-prototyp.html).
+ * Kontrast tekstu do tła ≥ 4.5:1 (WCAG AA) – sprawdza automatyczny audyt dostępności w testach.
+ */
+@theme {
+  --color-ink: #16211e;
+  --color-ink-muted: #4a5753;
+  --color-bg: #f5f6f4;
+  --color-surface: #ffffff;
+  --color-line: #dfe3df;
+  --color-accent: #0b6b5f;
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #e3f0ed;
+  --color-warn: #9a4a05;
+  --color-ok: #2c6e2f;
+  --radius-card: 8px;
+  --font-sans: var(--font-atkinson), "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+/* Widoczny fokus dla klawiatury – nigdy go nie ukrywamy. */
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
