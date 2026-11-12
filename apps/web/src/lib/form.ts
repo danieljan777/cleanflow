@@ -45,6 +45,8 @@ export function useErrorMessages() {
 export interface FormErrors {
   general: string | null;
   fields: Record<string, string>;
+  /** Kod błędu z API – gdy formularz musi zareagować inaczej niż komunikatem. */
+  code?: string;
 }
 export const NO_ERRORS: FormErrors = { general: null, fields: {} };
 
@@ -63,7 +65,27 @@ export function apiErrorsToForm(
   msg: ReturnType<typeof useErrorMessages>,
 ): FormErrors {
   return {
+    code: result.code,
     general: msg.general(result.code, result.retryAfterS),
     fields: msg.fields(result.fields),
   };
+}
+
+/**
+ * Formularze z hasłem zalogowanej osoby: `auth.invalid_credentials` dotyczy tylko pola hasła
+ * (nikt tu nie wpisuje e-maila) – pokazujemy błąd przy polu zamiast ogólnego komunikatu.
+ */
+export function wrongPasswordAsField(
+  result: Extract<ApiResult<unknown>, { ok: false }>,
+  field: string,
+  msg: ReturnType<typeof useErrorMessages>,
+): FormErrors {
+  if (result.code === "auth.invalid_credentials") {
+    return {
+      general: null,
+      fields: { [field]: msg.field("password_incorrect") },
+      code: result.code,
+    };
+  }
+  return apiErrorsToForm(result, msg);
 }

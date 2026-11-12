@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { connectionFromEnv, loadRootEnv } from "@cleanflow/db";
 import { LEGAL_DOCUMENTS } from "@cleanflow/shared";
 import { hash } from "@node-rs/argon2";
-import { type Page, request } from "@playwright/test";
+import { type APIRequestContext, type Page, request } from "@playwright/test";
 import { Redis } from "ioredis";
 import { Secret, TOTP } from "otpauth";
 import pg from "pg";
@@ -126,12 +126,21 @@ export async function enableMfa(a: Account): Promise<{ secret: string; codes: st
 }
 
 /** Logowanie bez formularza – ciasteczko sesji trafia do kontekstu przeglądarki tej strony. */
-export async function loginViaApi(page: Page, a: Account) {
+export async function loginViaApi(page: Page, a: Account, mfaCode?: string) {
   const res = await page.request.post("/api/auth/login", {
     headers: { Origin: WEB_URL },
     data: { email: a.email, password: a.password },
   });
   if (!res.ok()) throw new Error(`login ${String(res.status())}: ${await res.text()}`);
+  // Konto z 2FA: drugi etap (kod z aplikacji albo zapasowy).
+  if (((await res.json()) as { mfaRequired?: boolean }).mfaRequired) {
+    if (!mfaCode) throw new Error("konto ma 2FA – podaj kod");
+    const v = await page.request.post("/api/auth/mfa/verify", {
+      headers: { Origin: WEB_URL },
+      data: { code: mfaCode },
+    });
+    if (!v.ok()) throw new Error(`mfa ${String(v.status())}: ${await v.text()}`);
+  }
 }
 
 /**
@@ -167,4 +176,18 @@ export async function waitForMailText(to: string, timeoutMs = 10_000): Promise<s
     if (Date.now() > deadline) throw new Error(`Brak e-maila do ${to}`);
     await sleep(150);
   }
+}
+
+/** Osobna „przeglądarka” (kontekst API) zalogowana na konto – np. drugie urządzenie. */
+export async function otherDevice(a: Account): Promise<APIRequestContext> {
+  const ctx = await request.newContext({ baseURL: WEB_URL, extraHTTPHeaders: { Origin: WEB_URL } });
+  const res = await ctx.post("/api/auth/login", { data: { email: a.email, password: a.password } });
+  if (!res.ok()) throw new Error(`login ${String(res.status())}`);
+  return ctx;
+}
+
+/** Symuluje upływ 10 minut na konfigurację 2FA (usuwa oczekujący sekret z Valkey). */
+export async function expireMfaSetup(userId: string) {
+  const { valkey, state } = env();
+  await valkey.del(`${state.valkeyPrefix}mfa_setup:${userId}`);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
@@ -44,7 +45,7 @@ export function SessionBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3 border-b border-line bg-surface px-4 py-2 text-sm md:px-8">
+    <div className="flex flex-wrap items-center justify-end gap-3 border-b border-line bg-surface px-4 py-2 text-sm md:px-8 print:hidden">
       <span className="font-bold" data-testid="session-user">
         {user.fullName}
       </span>
@@ -70,6 +71,9 @@ export function SessionBar({
       ) : (
         <span data-testid="session-tenant">{tenant.name}</span>
       )}
+      <Link href="/konto/bezpieczenstwo" className="text-accent underline">
+        {t("security")}
+      </Link>
       <button
         type="button"
         disabled={pending}

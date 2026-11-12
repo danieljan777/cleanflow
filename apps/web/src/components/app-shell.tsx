@@ -28,7 +28,7 @@ export function AppShell({
   const navId = useId();
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
+    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr] print:block">
       <a
         href="#tresc"
         className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-card focus:bg-surface focus:px-3 focus:py-2"
@@ -36,7 +36,7 @@ export function AppShell({
         {t("app.skipToContent")}
       </a>
 
-      <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 md:hidden">
+      <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 md:hidden print:hidden">
         <span className="text-lg font-bold text-accent">{t("app.name")}</span>
         <button
           type="button"
@@ -54,7 +54,7 @@ export function AppShell({
       <nav
         id={navId}
         aria-label={t("nav.label")}
-        className={`${open ? "block" : "hidden"} border-b border-line bg-surface md:block md:min-h-dvh md:border-b-0 md:border-r`}
+        className={`${open ? "block" : "hidden"} border-b border-line bg-surface md:block md:min-h-dvh md:border-b-0 md:border-r print:hidden`}
       >
         <div className="hidden px-5 py-5 text-xl font-bold text-accent md:block">
           {t("app.name")}

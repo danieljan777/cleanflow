@@ -80,7 +80,8 @@
     "tenant_id_invalid": "Nieprawidłowa firma.",
     "mfa_code_required": "Wpisz kod.",
     "mfa_code_invalid": "Kod ma 6 cyfr (z aplikacji) albo 10 znaków (kod zapasowy).",
-    "terms_required": "Aby założyć konto, zaakceptuj regulamin i politykę prywatności."
+    "terms_required": "Aby założyć konto, zaakceptuj regulamin i politykę prywatności.",
+    "password_incorrect": "Nieprawidłowe hasło."
   },
   "form": {
     "showPassword": "Pokaż hasło",
@@ -148,7 +149,8 @@
     "tenant": "Firma",
     "switchTenant": "Zmień firmę",
     "logout": "Wyloguj",
-    "account": "Konto"
+    "account": "Konto",
+    "security": "Bezpieczeństwo konta"
   },
   "appError": {
     "title": "Nie udało się wczytać strony",
@@ -166,5 +168,65 @@
       "body": "Tu znajdzie się polityka prywatności: kto jest administratorem danych, jakie dane przetwarzamy i w jakim celu, komu je powierzamy (podmioty przetwarzające w UE), jak długo je przechowujemy oraz jakie prawa Ci przysługują."
     },
     "back": "Wróć"
+  },
+  "security": {
+    "title": "Bezpieczeństwo konta",
+    "intro": "Zarządzaj hasłem, weryfikacją dwuetapową i zalogowanymi urządzeniami.",
+    "mfa": {
+      "heading": "Weryfikacja dwuetapowa (2FA)",
+      "about": "Przy logowaniu oprócz hasła podajesz kod z aplikacji na telefonie (np. Google Authenticator, Microsoft Authenticator, Aegis). Nawet gdy ktoś pozna Twoje hasło, nie zaloguje się bez telefonu.",
+      "statusOn": "Włączona",
+      "statusOff": "Wyłączona",
+      "codesLeft": "{count, plural, one {Został # kod zapasowy} few {Zostały # kody zapasowe} many {Zostało # kodów zapasowych} other {Zostało # kodu zapasowego}}.",
+      "codesLow": "Kodów zapasowych jest mało – wygeneruj nowy komplet.",
+      "enable": "Włącz weryfikację dwuetapową",
+      "step1": "Krok 1 z 3: dodaj konto w aplikacji",
+      "scan": "Zeskanuj kod QR aplikacją uwierzytelniającą.",
+      "qrLabel": "Kod QR do dodania konta CleanFlow w aplikacji uwierzytelniającej",
+      "manual": "Nie możesz zeskanować? Wpisz w aplikacji ten klucz:",
+      "copy": "Kopiuj",
+      "copied": "Skopiowano",
+      "step2": "Krok 2 z 3: potwierdź kodem",
+      "code": "Kod z aplikacji (6 cyfr)",
+      "confirm": "Potwierdź i włącz",
+      "restart": "Zacznij od nowa",
+      "cancel": "Anuluj",
+      "step3": "Krok 3 z 3: zapisz kody zapasowe",
+      "codesIntro": "Każdy kod zadziała tylko raz – użyjesz go, gdy nie masz telefonu. Zapisz je teraz: później nie będzie można ich ponownie wyświetlić.",
+      "codesListLabel": "Kody zapasowe",
+      "copyAll": "Kopiuj wszystkie",
+      "download": "Pobierz plik .txt",
+      "print": "Drukuj",
+      "fileHeader": "CleanFlow – kody zapasowe weryfikacji dwuetapowej\nKonto: {email}\nKażdy kod działa tylko raz.\n",
+      "saved": "Zapisałem kody w bezpiecznym miejscu",
+      "done": "Gotowe",
+      "enabledNotice": "Weryfikacja dwuetapowa jest włączona.",
+      "regenerate": "Wygeneruj nowe kody zapasowe",
+      "regenerateIntro": "Stare kody przestaną działać. Potwierdź kodem z aplikacji.",
+      "regenerateSubmit": "Wygeneruj",
+      "disable": "Wyłącz weryfikację dwuetapową",
+      "disableIntro": "Aby wyłączyć, podaj hasło i kod z aplikacji (albo kod zapasowy).",
+      "disableRequired": "Jako właściciel firmy musisz mieć włączoną weryfikację dwuetapową. Po wyłączeniu od razu skonfiguruj ją ponownie (np. na nowym telefonie).",
+      "disableSubmit": "Wyłącz",
+      "disabledNotice": "Weryfikacja dwuetapowa została wyłączona.",
+      "password": "Hasło",
+      "codeOrRecovery": "Kod z aplikacji lub kod zapasowy",
+      "printHeader": "CleanFlow – kody zapasowe weryfikacji dwuetapowej dla konta {email}"
+    },
+    "password": {
+      "heading": "Zmiana hasła",
+      "current": "Obecne hasło",
+      "new": "Nowe hasło",
+      "submit": "Zmień hasło",
+      "changed": "Hasło zmienione. Pozostałe urządzenia zostały wylogowane."
+    },
+    "sessions": {
+      "heading": "Zalogowane urządzenia",
+      "intro": "Zgubiony telefon albo logowanie na cudzym komputerze? Wyloguj się wszędzie – także w tej przeglądarce.",
+      "logoutAll": "Wyloguj ze wszystkich urządzeń",
+      "confirm": "Na pewno? Zostaniesz wylogowany także tutaj.",
+      "confirmYes": "Tak, wyloguj wszędzie",
+      "confirmNo": "Anuluj"
+    }
   }
 }
