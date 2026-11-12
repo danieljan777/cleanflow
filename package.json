@@ -11,6 +11,8 @@
     "dev": "turbo run dev",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "db:generate": "pnpm --filter @cleanflow/db db:generate",
+    "db:migrate": "pnpm --filter @cleanflow/db db:migrate",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

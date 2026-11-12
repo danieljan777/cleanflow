@@ -31,3 +31,6 @@ Thumbs.db
 # Testy e2e
 playwright-report/
 test-results/
+
+# Tymczasowe katalogi testu rozbieżności schematu
+.drift-*/
