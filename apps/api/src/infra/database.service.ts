@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { withTimeout } from "./timeout.js";
@@ -23,7 +24,11 @@ export class DatabaseService implements OnModuleDestroy {
     this.pool.on("error", (err) => {
       this.logger.warn(`Utracono połączenie z PostgreSQL: ${err.message}`);
     });
+    this.db = drizzle({ client: this.pool });
   }
+
+  /** Drizzle na tej samej puli – dane firm WYŁĄCZNIE przez `withTenant(db, …)`. */
+  readonly db: NodePgDatabase;
 
   async isUp(timeoutMs = 2_000): Promise<boolean> {
     try {

@@ -1,4 +1,12 @@
 import { type DynamicModule, Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { AuthController } from "./auth/auth.controller.js";
+import { AuthGuard } from "./auth/auth.guard.js";
+import { AuthService } from "./auth/auth.service.js";
+import { OriginGuard } from "./auth/origin.guard.js";
+import { PasswordService } from "./auth/password.service.js";
+import { RateLimiter } from "./auth/rate-limiter.js";
+import { SessionStore } from "./auth/session.store.js";
 import { APP_CONFIG, type AppConfig } from "./config/config.js";
 import { HealthController } from "./health/health.controller.js";
 import { DatabaseService } from "./infra/database.service.js";
@@ -11,8 +19,19 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      controllers: [HealthController],
-      providers: [{ provide: APP_CONFIG, useValue: config }, DatabaseService, ValkeyService],
+      controllers: [HealthController, AuthController],
+      providers: [
+        { provide: APP_CONFIG, useValue: config },
+        DatabaseService,
+        ValkeyService,
+        PasswordService,
+        SessionStore,
+        RateLimiter,
+        AuthService,
+        // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
+        { provide: APP_GUARD, useClass: OriginGuard },
+        { provide: APP_GUARD, useClass: AuthGuard },
+      ],
       exports: [APP_CONFIG, DatabaseService, ValkeyService],
     };
   }

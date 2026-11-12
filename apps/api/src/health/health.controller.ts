@@ -1,4 +1,5 @@
 import { Controller, Get, ServiceUnavailableException } from "@nestjs/common";
+import { Public } from "../auth/public.decorator.js";
 import { DatabaseService } from "../infra/database.service.js";
 import { ValkeyService } from "../infra/valkey.service.js";
 
@@ -10,6 +11,8 @@ export interface HealthReport {
   queue: State;
 }
 
+/** Dostępny bez logowania – monitoring i load balancer. */
+@Public()
 @Controller("health")
 export class HealthController {
   constructor(
