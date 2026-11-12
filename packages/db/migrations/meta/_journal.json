@@ -29,6 +29,13 @@
       "when": 1794490012001,
       "tag": "0003_password",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794502394269,
+      "tag": "0004_mfa",
+      "breakpoints": true
     }
   ]
 }

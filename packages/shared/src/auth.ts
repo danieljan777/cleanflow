@@ -94,6 +94,28 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+/**
+ * Kod 2FA: 6 cyfr z aplikacji albo kod zapasowy (10 znaków; myślnik i spacje dowolne,
+ * wielkość liter bez znaczenia). Normalizacja: bez spacji i myślników, wielkie litery.
+ */
+const mfaCode = z
+  .string({ error: "mfa_code_required" })
+  .transform((s) => s.replace(/[\s-]/g, "").toUpperCase())
+  .pipe(z.string().regex(/^(\d{6}|[0-9A-Z]{10})$/, { error: "mfa_code_invalid" }));
+
+export const mfaCodeSchema = z.object({ code: mfaCode });
+export type MfaCodeInput = z.infer<typeof mfaCodeSchema>;
+
+/** Wyłączenie 2FA wymaga hasła ORAZ kodu – samo przejęte urządzenie z sesją nie wystarczy. */
+export const mfaDisableSchema = z.object({
+  password: z
+    .string({ error: "password_required" })
+    .min(1, { error: "password_required" })
+    .max(1024, { error: "password_too_long" }),
+  code: mfaCode,
+});
+export type MfaDisableInput = z.infer<typeof mfaDisableSchema>;
+
 /** Zamienia błąd walidacji na mapę „pole → kod błędu” (pierwszy błąd każdego pola). */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

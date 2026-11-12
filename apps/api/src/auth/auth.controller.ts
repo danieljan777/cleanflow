@@ -11,7 +11,6 @@ import {
 } from "@nestjs/common";
 import {
   changePasswordSchema,
-  fieldErrors,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -19,27 +18,12 @@ import {
   switchTenantSchema,
 } from "@cleanflow/shared";
 import type { Response } from "express";
-import type { z } from "zod";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
-import type { AuthContext, AuthedRequest } from "./auth.guard.js";
+import type { AuthedRequest } from "./auth.guard.js";
 import { AuthService, type SessionView } from "./auth.service.js";
 import { sessionCookieName, sessionCookieOptions } from "./cookies.js";
-import { ApiError, TooManyAttemptsError } from "./errors.js";
+import { authOf, parse, withRetryAfter } from "./http.js";
 import { Public } from "./public.decorator.js";
-
-function parse<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
-  const r = schema.safeParse(body ?? {});
-  if (!r.success) {
-    throw new ApiError(HttpStatus.BAD_REQUEST, "validation.failed", fieldErrors(r.error));
-  }
-  return r.data;
-}
-
-/** Kontekst sesji ustawia AuthGuard; brak = błąd konfiguracji (endpoint oznaczony @Public). */
-function authOf(req: AuthedRequest): AuthContext {
-  if (!req.auth) throw new ApiError(HttpStatus.UNAUTHORIZED, "auth.unauthenticated");
-  return req.auth;
-}
 
 @Controller("auth")
 export class AuthController {
@@ -52,16 +36,6 @@ export class AuthController {
     res.cookie(sessionCookieName(this.config), token, sessionCookieOptions(this.config));
   }
 
-  /** Limit prób → 429 z nagłówkiem Retry-After. */
-  private async withRetryAfter<T>(res: Response, fn: () => Promise<T>): Promise<T> {
-    try {
-      return await fn();
-    } catch (e) {
-      if (e instanceof TooManyAttemptsError) res.setHeader("Retry-After", String(e.retryAfterS));
-      throw e;
-    }
-  }
-
   @Public()
   @Post("register")
   async register(
@@ -70,7 +44,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<SessionView> {
     const input = parse(registerSchema, body);
-    const { token, view } = await this.withRetryAfter(res, () =>
+    const { token, view } = await withRetryAfter(res, () =>
       this.auth.register(input, req.ip ?? "unknown"),
     );
     this.setCookie(res, token);
@@ -86,7 +60,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<SessionView> {
     const input = parse(loginSchema, body);
-    const { token, view } = await this.withRetryAfter(res, () =>
+    const { token, view } = await withRetryAfter(res, () =>
       this.auth.login(input, req.ip ?? "unknown"),
     );
     this.setCookie(res, token);
@@ -129,7 +103,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     const input = parse(forgotPasswordSchema, body);
-    await this.withRetryAfter(res, () => this.auth.forgotPassword(input, req.ip ?? "unknown"));
+    await withRetryAfter(res, () => this.auth.forgotPassword(input, req.ip ?? "unknown"));
   }
 
   @Public()
@@ -141,7 +115,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     const input = parse(resetPasswordSchema, body);
-    await this.withRetryAfter(res, () => this.auth.resetPassword(input, req.ip ?? "unknown"));
+    await withRetryAfter(res, () => this.auth.resetPassword(input, req.ip ?? "unknown"));
   }
 
   /** Zmiana hasła: inne urządzenia wylogowane, bieżące dostaje nowy token w ciasteczku. */
@@ -153,9 +127,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     const input = parse(changePasswordSchema, body);
-    const { token } = await this.withRetryAfter(res, () =>
-      this.auth.changePassword(authOf(req), input),
-    );
+    const { token } = await withRetryAfter(res, () => this.auth.changePassword(authOf(req), input));
     this.setCookie(res, token);
   }
 

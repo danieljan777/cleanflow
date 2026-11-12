@@ -3,6 +3,9 @@ import { APP_GUARD } from "@nestjs/core";
 import { AuthController } from "./auth/auth.controller.js";
 import { AuthGuard } from "./auth/auth.guard.js";
 import { AuthService } from "./auth/auth.service.js";
+import { MfaController } from "./auth/mfa.controller.js";
+import { MfaCrypto } from "./auth/mfa.crypto.js";
+import { MfaService } from "./auth/mfa.service.js";
 import { OriginGuard } from "./auth/origin.guard.js";
 import { PasswordService } from "./auth/password.service.js";
 import { RateLimiter } from "./auth/rate-limiter.js";
@@ -20,7 +23,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      controllers: [HealthController, AuthController],
+      controllers: [HealthController, AuthController, MfaController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DatabaseService,
@@ -29,6 +32,8 @@ export class AppModule {
         SessionStore,
         RateLimiter,
         MailService,
+        MfaCrypto,
+        MfaService,
         AuthService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
         { provide: APP_GUARD, useClass: OriginGuard },

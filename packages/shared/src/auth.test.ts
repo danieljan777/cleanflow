@@ -4,6 +4,8 @@ import {
   fieldErrors,
   forgotPasswordSchema,
   loginSchema,
+  mfaCodeSchema,
+  mfaDisableSchema,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   registerSchema,
@@ -151,5 +153,29 @@ describe("changePasswordSchema", () => {
 describe("forgotPasswordSchema", () => {
   it("normalizuje e-mail", () => {
     expect(forgotPasswordSchema.parse({ email: " Ola@X.PL " }).email).toBe("ola@x.pl");
+  });
+});
+
+describe("mfaCodeSchema", () => {
+  it.each([
+    ["123456", "123456"],
+    [" 123 456 ", "123456"],
+    ["abcde-12345", "ABCDE12345"],
+    ["ABCDE 12345", "ABCDE12345"],
+  ])("przyjmuje %j → %j", (input, expected) => {
+    expect(mfaCodeSchema.parse({ code: input }).code).toBe(expected);
+  });
+
+  it.each(["12345", "1234567", "", "abcde-1234", "ąbcde-12345"])("odrzuca %j", (input) => {
+    const r = mfaCodeSchema.safeParse({ code: input });
+    expect(r.success ? {} : fieldErrors(r.error)).toEqual({ code: "mfa_code_invalid" });
+  });
+
+  it("wyłączenie 2FA wymaga hasła i kodu", () => {
+    const r = mfaDisableSchema.safeParse({});
+    expect(r.success ? {} : fieldErrors(r.error)).toEqual({
+      password: "password_required",
+      code: "mfa_code_required",
+    });
   });
 });

@@ -6,7 +6,36 @@ const valid = {
   DB_APP_PASSWORD: "tajne-haslo-pg",
   POSTGRES_DB: "db",
   VALKEY_PASSWORD: "tajne-haslo-valkey",
+  MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
 };
+
+describe("MFA_ENCRYPTION_KEY", () => {
+  it("jest wymagany", () => {
+    const rest: Partial<typeof valid> = { ...valid };
+    delete rest.MFA_ENCRYPTION_KEY;
+    expect(() => loadConfig(rest)).toThrow(/MFA_ENCRYPTION_KEY/);
+  });
+
+  it.each([
+    ["za krótki (16 B)", Buffer.alloc(16, 1).toString("base64")],
+    ["za długi (33 B)", Buffer.alloc(33, 1).toString("base64")],
+    ["nie base64", "!".repeat(44)],
+  ])("odrzuca klucz: %s", (_label, key) => {
+    expect(() => loadConfig({ ...valid, MFA_ENCRYPTION_KEY: key })).toThrow(/MFA_ENCRYPTION_KEY/);
+  });
+
+  it("komunikat błędu nie zawiera wartości klucza", () => {
+    const key = Buffer.alloc(16, 9).toString("base64");
+    let message = "";
+    try {
+      loadConfig({ ...valid, MFA_ENCRYPTION_KEY: key });
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toMatch(/MFA_ENCRYPTION_KEY/);
+    expect(message).not.toContain(key);
+  });
+});
 
 describe("loadConfig", () => {
   it("uzupełnia wartości domyślne (lokalne adresy, standardowe porty)", () => {

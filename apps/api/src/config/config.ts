@@ -52,6 +52,16 @@ const baseSchema = z.object({
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASSWORD: z.string().min(1).optional(),
   MAIL_FROM: z.string().min(3).default("CleanFlow <no-reply@cleanflow.local>"),
+
+  /**
+   * Klucz główny 2FA: 32 losowe bajty w base64 (`openssl rand -base64 32`). Wymagany – bez
+   * wartości domyślnej. Utrata klucza = konta z 2FA nie zalogują się (trzymać w sejfie z kopią).
+   */
+  MFA_ENCRYPTION_KEY: z
+    .string({ error: "wymagany (openssl rand -base64 32)" })
+    .refine((s) => /^[A-Za-z0-9+/]{43}=$/.test(s) && Buffer.from(s, "base64").length === 32, {
+      message: "musi mieć dokładnie 32 bajty w base64 (openssl rand -base64 32)",
+    }),
 });
 
 const schema = baseSchema.superRefine((cfg, ctx) => {

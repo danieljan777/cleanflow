@@ -1,0 +1,177 @@
+import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { Secret, TOTP } from "otpauth";
+import { APP_CONFIG, type AppConfig } from "../config/config.js";
+import { DatabaseService } from "../infra/database.service.js";
+import { ValkeyService } from "../infra/valkey.service.js";
+import { ApiError, TooManyAttemptsError } from "./errors.js";
+import { MfaCrypto } from "./mfa.crypto.js";
+import { RateLimiter } from "./rate-limiter.js";
+
+/** Standard zgodny z Google Authenticator, Aegis, 1Password, Microsoft Authenticator. */
+export const TOTP_PARAMS = { algorithm: "SHA1", digits: 6, period: 30 } as const;
+/** ±1 okno (±30 s) na rozjazd zegarów telefonu i serwera. */
+export const TOTP_WINDOW = 1;
+export const RECOVERY_CODES_COUNT = 10;
+/** Ile czasu ma osoba na zeskanowanie QR i wpisanie pierwszego kodu. */
+export const SETUP_TTL_S = 10 * 60;
+export const MFA_LIMIT = { limit: 5, windowS: 15 * 60 } as const;
+
+export interface MfaStatus {
+  enabled: boolean;
+  recoveryCodesLeft: number;
+}
+
+const isTotpCode = (code: string) => /^\d{6}$/.test(code);
+
+@Injectable()
+export class MfaService {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly valkey: ValkeyService,
+    private readonly crypto: MfaCrypto,
+    private readonly limiter: RateLimiter,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  /** Numer 30-sekundowego okna, z którego pochodzi poprawny kod; null = kod błędny. */
+  static matchStep(secretBase32: string, code: string, now = Date.now()): number | null {
+    const delta = TOTP.validate({
+      token: code,
+      secret: Secret.fromBase32(secretBase32),
+      ...TOTP_PARAMS,
+      window: TOTP_WINDOW,
+      timestamp: now,
+    });
+    if (delta === null) return null;
+    return TOTP.counter({ period: TOTP_PARAMS.period, timestamp: now }) + delta;
+  }
+
+  private setupKey(userId: string) {
+    return `${this.config.VALKEY_KEY_PREFIX}mfa_setup:${userId}`;
+  }
+
+  private limitKey(userId: string) {
+    return `mfa:user:${userId}`;
+  }
+
+  private async enforceLimit(userId: string) {
+    const r = await this.limiter.hit(this.limitKey(userId), MFA_LIMIT.limit, MFA_LIMIT.windowS);
+    if (!r.allowed) throw new TooManyAttemptsError(r.retryAfterS);
+  }
+
+  async status(userId: string): Promise<MfaStatus> {
+    const { rows } = await this.db.pool.query<{ enabled: boolean; recovery_codes_left: number }>(
+      "select * from auth.mfa_status($1)",
+      [userId],
+    );
+    const r = rows[0];
+    return { enabled: r?.enabled ?? false, recoveryCodesLeft: r?.recovery_codes_left ?? 0 };
+  }
+
+  /**
+   * Początek konfiguracji: nowy sekret (160 bitów) czeka 10 minut w Valkey – zaszyfrowany,
+   * jak w bazie. Zwraca adres otpauth:// (frontend rysuje z niego kod QR) i sekret do
+   * ręcznego wpisania. Ponowne wywołanie zastępuje poprzedni, niedokończony sekret.
+   */
+  async setup(userId: string, email: string): Promise<{ otpauthUri: string; secret: string }> {
+    if ((await this.status(userId)).enabled) {
+      throw new ApiError(HttpStatus.CONFLICT, "auth.mfa_already_enabled");
+    }
+    const secret = new Secret({ size: 20 });
+    const totp = new TOTP({ issuer: "CleanFlow", label: email, secret, ...TOTP_PARAMS });
+    await this.valkey.client.set(
+      this.setupKey(userId),
+      this.crypto.encrypt(secret.base32, userId),
+      "EX",
+      SETUP_TTL_S,
+    );
+    return { otpauthUri: totp.toString(), secret: secret.base32 };
+  }
+
+  /** Potwierdzenie pierwszym kodem z aplikacji → 2FA włączone, zwraca kody zapasowe (raz). */
+  async enable(userId: string, code: string): Promise<string[]> {
+    await this.enforceLimit(userId);
+    const enc = await this.valkey.client.get(this.setupKey(userId));
+    if (!enc) throw new ApiError(HttpStatus.BAD_REQUEST, "auth.mfa_setup_expired");
+
+    const step = isTotpCode(code)
+      ? MfaService.matchStep(this.crypto.decrypt(enc, userId), code)
+      : null;
+    if (step === null) throw new ApiError(HttpStatus.BAD_REQUEST, "auth.mfa_code_invalid");
+
+    const codes = this.crypto.generateRecoveryCodes(RECOVERY_CODES_COUNT);
+    const { rows } = await this.db.pool.query<{ ok: boolean }>(
+      "select auth.mfa_enable($1, $2, $3, $4) as ok",
+      [userId, enc, codes.map((c) => this.crypto.hashRecoveryCode(c)), step],
+    );
+    if (!rows[0]?.ok) throw new ApiError(HttpStatus.CONFLICT, "auth.mfa_already_enabled");
+
+    await this.valkey.client.del(this.setupKey(userId));
+    await this.limiter.reset(this.limitKey(userId));
+    return codes;
+  }
+
+  /**
+   * Sprawdza kod z aplikacji ALBO kod zapasowy i go ZUŻYWA (drugi raz nie zadziała).
+   * Błędny kod → 400 `auth.mfa_code_invalid`; za dużo prób → 429.
+   */
+  async verify(userId: string, code: string): Promise<void> {
+    await this.enforceLimit(userId);
+    const ok = isTotpCode(code)
+      ? await this.useTotp(userId, code)
+      : await this.useRecoveryCode(userId, code);
+    if (!ok) throw new ApiError(HttpStatus.BAD_REQUEST, "auth.mfa_code_invalid");
+    await this.limiter.reset(this.limitKey(userId));
+  }
+
+  private async useTotp(userId: string, code: string): Promise<boolean> {
+    const { rows } = await this.db.pool.query<{ secret_enc: string }>(
+      "select secret_enc from auth.mfa_get($1)",
+      [userId],
+    );
+    const enc = rows[0]?.secret_enc;
+    if (!enc) return false;
+    const step = MfaService.matchStep(this.crypto.decrypt(enc, userId), code);
+    if (step === null) return false;
+    // Atomowo w bazie: okno musi być nowsze niż ostatnio użyte (ochrona przed powtórzeniem).
+    const used = await this.db.pool.query<{ ok: boolean }>(
+      "select auth.mfa_use_step($1, $2) as ok",
+      [userId, step],
+    );
+    return used.rows[0]?.ok ?? false;
+  }
+
+  private async useRecoveryCode(userId: string, code: string): Promise<boolean> {
+    const { rows } = await this.db.pool.query<{ ok: boolean }>(
+      "select auth.mfa_use_recovery_code($1, $2) as ok",
+      [userId, this.crypto.hashRecoveryCode(code)],
+    );
+    return rows[0]?.ok ?? false;
+  }
+
+  private async requireEnabled(userId: string) {
+    if (!(await this.status(userId)).enabled) {
+      throw new ApiError(HttpStatus.CONFLICT, "auth.mfa_not_enabled");
+    }
+  }
+
+  /** Wyłączenie – hasło sprawdza kontroler (AuthService), tu kod 2FA. */
+  async disable(userId: string, code: string): Promise<void> {
+    await this.requireEnabled(userId);
+    await this.verify(userId, code);
+    await this.db.pool.query("select auth.mfa_disable($1)", [userId]);
+  }
+
+  /** Nowy komplet kodów zapasowych; stare przestają działać. */
+  async regenerateRecoveryCodes(userId: string, code: string): Promise<string[]> {
+    await this.requireEnabled(userId);
+    await this.verify(userId, code);
+    const codes = this.crypto.generateRecoveryCodes(RECOVERY_CODES_COUNT);
+    const { rows } = await this.db.pool.query<{ ok: boolean }>(
+      "select auth.mfa_replace_recovery_codes($1, $2) as ok",
+      [userId, codes.map((c) => this.crypto.hashRecoveryCode(c))],
+    );
+    if (!rows[0]?.ok) throw new ApiError(HttpStatus.CONFLICT, "auth.mfa_not_enabled");
+    return codes;
+  }
+}

@@ -15,6 +15,7 @@ import { DatabaseService } from "../infra/database.service.js";
 import { MailService } from "../mail/mail.service.js";
 import { fill, mailMessages } from "../mail/messages.js";
 import { ApiError, TooManyAttemptsError } from "./errors.js";
+import { MfaService, type MfaStatus } from "./mfa.service.js";
 import { PasswordService } from "./password.service.js";
 import { RateLimiter } from "./rate-limiter.js";
 import { SessionStore } from "./session.store.js";
@@ -49,6 +50,7 @@ export interface SessionView {
   user: { id: string; email: string; fullName: string; locale: string };
   tenant: TenantSummary;
   tenants: TenantSummary[];
+  mfa: MfaStatus;
 }
 
 /** E-mail w kluczach Valkey tylko jako skrót – bez danych osobowych w pamięci podręcznej. */
@@ -67,6 +69,7 @@ export class AuthService {
     private readonly sessions: SessionStore,
     private readonly limiter: RateLimiter,
     private readonly mail: MailService,
+    private readonly mfa: MfaService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -236,10 +239,14 @@ export class AuthService {
    * Zmiana hasła przez zalogowaną osobę. Wymaga obecnego hasła; wylogowuje WSZYSTKIE sesje
    * i zwraca nowy token dla bieżącego urządzenia (stary przestaje działać).
    */
-  async changePassword(
+  /**
+   * Sprawdza obecne hasło zalogowanej osoby (zmiana hasła, wyłączenie 2FA).
+   * Limit prób na osobę – przejęta sesja nie pozwoli zgadywać hasła bez końca.
+   */
+  async verifyCurrentPassword(
     auth: { userId: string; tenantId: string },
-    input: ChangePasswordInput,
-  ): Promise<{ token: string }> {
+    password: string,
+  ): Promise<{ view: SessionView; passwordHash: string }> {
     await this.enforce({ key: `change:user:${auth.userId}`, ...LIMITS.changePerUser });
     const view = await this.view(auth.userId, auth.tenantId);
     const { rows } = await this.db.pool.query<{ user_id: string; password_hash: string }>(
@@ -247,13 +254,25 @@ export class AuthService {
       [view.user.email],
     );
     const current = rows[0];
-    const ok = await this.passwords.verify(current?.password_hash ?? null, input.currentPassword);
+    const ok = await this.passwords.verify(current?.password_hash ?? null, password);
     if (!current || !ok) throw new ApiError(HttpStatus.UNAUTHORIZED, "auth.invalid_credentials");
+    return { view, passwordHash: current.password_hash };
+  }
+
+  /**
+   * Zmiana hasła przez zalogowaną osobę. Wymaga obecnego hasła; wylogowuje WSZYSTKIE sesje
+   * i zwraca nowy token dla bieżącego urządzenia (stary przestaje działać).
+   */
+  async changePassword(
+    auth: { userId: string; tenantId: string },
+    input: ChangePasswordInput,
+  ): Promise<{ token: string }> {
+    const { view, passwordHash } = await this.verifyCurrentPassword(auth, input.currentPassword);
 
     const newHash = await this.passwords.hash(input.newPassword);
     const changed = await this.db.pool.query<{ ok: boolean }>(
       "select auth.set_password_hash($1, $2, $3) as ok",
-      [auth.userId, current.password_hash, newHash],
+      [auth.userId, passwordHash, newHash],
     );
     // Hasło zmienione równolegle inną drogą (np. reset) – nie nadpisujemy, prosimy o ponowienie.
     if (!changed.rows[0]?.ok)
@@ -305,6 +324,7 @@ export class AuthService {
       user: { id: user.id, email: user.email, fullName: user.full_name, locale: user.locale },
       tenant,
       tenants: all,
+      mfa: await this.mfa.status(userId),
     };
   }
 }
