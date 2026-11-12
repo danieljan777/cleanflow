@@ -21,7 +21,9 @@ let db: pg.Pool;
 
 beforeAll(async () => {
   testDb = await createTestDatabase();
-  db = new pg.Pool(testDb.owner);
+  // Testy ograniczeń schematu (CHECK/UNIQUE/FK) – jako admin, który omija RLS;
+  // izolację firm sprawdza osobno rls.test.ts.
+  db = new pg.Pool(testDb.admin);
 });
 
 afterAll(async () => {

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupRoles } from "../src/setup-roles.js";
@@ -98,18 +99,36 @@ describe("własność obiektów", () => {
 });
 
 describe("uprawnienia app: dane – tak", () => {
-  it("INSERT, SELECT, UPDATE, DELETE działają", async () => {
-    const ins = await app.query<{ id: string }>(
-      `insert into tenants (name) values ('Test CRUD') returning id`,
-    );
-    const id = ins.rows[0]?.id;
-    expect(id).toBeDefined();
-    const upd = await app.query(`update tenants set name = 'Zmieniona' where id = $1`, [id]);
-    expect(upd.rowCount).toBe(1);
-    const sel = await app.query<{ name: string }>(`select name from tenants where id = $1`, [id]);
-    expect(sel.rows[0]?.name).toBe("Zmieniona");
-    const del = await app.query(`delete from tenants where id = $1`, [id]);
-    expect(del.rowCount).toBe(1);
+  it("INSERT, SELECT, UPDATE, DELETE działają (w kontekście firmy – tabele są pod RLS)", async () => {
+    const client = await app.connect();
+    try {
+      await client.query("begin");
+      const tenantId = randomUUID();
+      const userId = randomUUID();
+      await client.query("select set_config('app.tenant_id', $1, true)", [tenantId]);
+      await client.query(`insert into tenants (id, name) values ($1, 'Test CRUD')`, [tenantId]);
+      await client.query(`insert into users (id, email, full_name) values ($1, 'crud@x.pl', 'C')`, [
+        userId,
+      ]);
+      await client.query(
+        `insert into memberships (tenant_id, user_id, role) values ($1, $2, 'worker')`,
+        [tenantId, userId],
+      );
+      const upd = await client.query(`update memberships set role = 'manager' where user_id = $1`, [
+        userId,
+      ]);
+      expect(upd.rowCount).toBe(1);
+      const sel = await client.query<{ role: string }>(
+        `select role from memberships where user_id = $1`,
+        [userId],
+      );
+      expect(sel.rows[0]?.role).toBe("manager");
+      const del = await client.query(`delete from memberships where user_id = $1`, [userId]);
+      expect(del.rowCount).toBe(1);
+    } finally {
+      await client.query("rollback");
+      client.release();
+    }
   });
 });
 

@@ -16,6 +16,10 @@ import {
  * - identyfikatory: UUIDv7 (natywne `uuidv7()` w PostgreSQL 18) – rosnące w czasie, przyjazne indeksom;
  * - czas: `timestamptz`, zapis w UTC, strefa Europe/Warsaw dopiero przy wyświetlaniu;
  * - wartości słownikowe: `text` + CHECK (łatwo zmienić migracją), etykiety PL w tłumaczeniach.
+ *
+ * IZOLACJA FIRM (RLS) jest zdefiniowana w migracji `migrations/0001_rls.sql`, nie tutaj
+ * (drizzle-kit nie obsługuje FORCE ROW LEVEL SECURITY). Każda nowa tabela z kolumną `tenant_id`
+ * MUSI dostać RLS w swojej migracji – pilnuje tego test „strażnik” w `test/rls.test.ts`.
  */
 
 const id = () =>
