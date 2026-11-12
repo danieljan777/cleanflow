@@ -1,0 +1,33 @@
+# Zależności
+node_modules/
+.pnpm-store/
+
+# Build i cache
+dist/
+build/
+.next/
+out/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Sekrety i konfiguracja lokalna – NIGDY nie commitujemy
+.env
+.env.*
+!.env.example
+
+# Logi
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Edytory i system
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Testy e2e
+playwright-report/
+test-results/
