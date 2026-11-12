@@ -30,6 +30,30 @@ describe("loadConfig", () => {
     expect(loadConfig({ ...valid, API_PORT: "4000" }).API_PORT).toBe(4000);
   });
 
+  it("domyślne ustawienia sesji i CSRF dla środowiska deweloperskiego", () => {
+    expect(loadConfig(valid)).toMatchObject({
+      VALKEY_KEY_PREFIX: "cf:",
+      WEB_ORIGINS: ["http://localhost:3000"],
+      SESSION_COOKIE_SECURE: false,
+    });
+  });
+
+  it("WEB_ORIGINS: lista rozdzielona przecinkami; odrzuca nie-URL", () => {
+    expect(
+      loadConfig({ ...valid, WEB_ORIGINS: "https://app.cleanflow.pl, https://cleanflow.pl" })
+        .WEB_ORIGINS,
+    ).toEqual(["https://app.cleanflow.pl", "https://cleanflow.pl"]);
+    expect(() => loadConfig({ ...valid, WEB_ORIGINS: "nie-adres" })).toThrow(ConfigError);
+  });
+
+  it("produkcja wymaga SESSION_COOKIE_SECURE=true", () => {
+    expect(() => loadConfig({ ...valid, NODE_ENV: "production" })).toThrow(/SESSION_COOKIE_SECURE/);
+    expect(
+      loadConfig({ ...valid, NODE_ENV: "production", SESSION_COOKIE_SECURE: "true" })
+        .SESSION_COOKIE_SECURE,
+    ).toBe(true);
+  });
+
   it("odrzuca brakujące hasło i niepoprawny port, wymieniając nazwy zmiennych", () => {
     const zle = { ...valid, DB_APP_PASSWORD: undefined, API_PORT: "99999" };
     expect(() => loadConfig(zle)).toThrow(ConfigError);

@@ -1,11 +1,17 @@
 import { once } from "node:events";
-import { Inject, Injectable, Logger, type OnModuleDestroy } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
 import { Redis } from "ioredis";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { withTimeout } from "./timeout.js";
 
 @Injectable()
-export class ValkeyService implements OnModuleDestroy {
+export class ValkeyService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ValkeyService.name);
   private lastError: string | null = null;
   readonly client: Redis;
@@ -45,6 +51,17 @@ export class ValkeyService implements OnModuleDestroy {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Przy starcie aplikacji czeka (maks. 5 s) na gotowość połączenia, żeby pierwsze żądania
+   * (sesje, limity prób) nie trafiły na stan "connecting". Nie blokuje startu, gdy Valkey
+   * nie działa – wtedy /health zgłosi "queue: down".
+   */
+  async onModuleInit(): Promise<void> {
+    if (!(await this.isUp(5_000))) {
+      this.logger.warn("Valkey niedostępny przy starcie – sesje i limity prób nie będą działać");
     }
   }
 

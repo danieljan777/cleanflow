@@ -1,0 +1,79 @@
+import { z } from "zod";
+import { isValidNip, normalizeNip } from "./nip.js";
+
+/**
+ * Schematy walidacji uwierzytelniania – wspólne dla API i formularzy w przeglądarce.
+ *
+ * Błędy to KODY (np. "password_too_short"), nie zdania – tłumaczy je frontend (i18n).
+ * Zasady haseł wg NIST SP 800-63B: liczy się długość; bez wymogów „duża litera + cyfra”.
+ */
+export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_LENGTH = 128;
+
+/**
+ * Liczba znaków tak, jak widzi je człowiek (grafemy): „ż”, „🧹” czy „👨‍👩‍👧” to po jednym znaku.
+ * `[...s]` liczyłby punkty kodowe (👨‍👩‍👧 = 5), a `s.length` – jednostki UTF-16.
+ */
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const charCount = (s: string) => Array.from(graphemes.segment(s)).length;
+
+const email = z
+  .string({ error: "email_required" })
+  .trim()
+  .toLowerCase()
+  .max(254, { error: "email_too_long" })
+  .pipe(z.email({ error: "email_invalid" }));
+
+const name = (prefix: string) =>
+  z
+    .string({ error: `${prefix}_required` })
+    .trim()
+    .min(1, { error: `${prefix}_required` })
+    .max(200, { error: `${prefix}_too_long` });
+
+const newPassword = z
+  .string({ error: "password_required" })
+  .refine((p) => charCount(p) >= PASSWORD_MIN_LENGTH, { error: "password_too_short" })
+  .refine((p) => charCount(p) <= PASSWORD_MAX_LENGTH, { error: "password_too_long" });
+
+/** NIP opcjonalny; zapisywany jako 10 cyfr bez separatorów i prefiksu PL. */
+const nip = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v ? normalizeNip(v) : undefined))
+  .refine((v) => v === undefined || isValidNip(v), { error: "nip_invalid" });
+
+export const registerSchema = z.object({
+  companyName: name("company_name"),
+  nip,
+  fullName: name("full_name"),
+  email,
+  password: newPassword,
+});
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  email,
+  // Przy logowaniu nie zdradzamy zasad haseł – tylko limit chroniący przed bardzo długimi danymi.
+  password: z
+    .string({ error: "password_required" })
+    .min(1, { error: "password_required" })
+    .max(1024, { error: "password_too_long" }),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const switchTenantSchema = z.object({
+  tenantId: z.uuid({ error: "tenant_id_invalid" }),
+});
+export type SwitchTenantInput = z.infer<typeof switchTenantSchema>;
+
+/** Zamienia błąd walidacji na mapę „pole → kod błędu” (pierwszy błąd każdego pola). */
+export function fieldErrors(error: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const field = issue.path.join(".") || "_";
+    out[field] ??= issue.message;
+  }
+  return out;
+}

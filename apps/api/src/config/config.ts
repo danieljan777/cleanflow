@@ -4,7 +4,7 @@ import { z } from "zod";
 
 const port = z.coerce.number().int().min(1).max(65_535);
 
-const schema = z.object({
+const baseSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
   API_HOST: z.string().min(1).default("127.0.0.1"),
@@ -21,6 +21,35 @@ const schema = z.object({
   VALKEY_HOST: z.string().min(1).default("127.0.0.1"),
   VALKEY_PORT: port.default(6379),
   VALKEY_PASSWORD: z.string().min(1),
+  /** Prefiks wszystkich kluczy aplikacji w Valkey – testy używają własnego, by nie mieszać danych. */
+  VALKEY_KEY_PREFIX: z
+    .string()
+    .regex(/^[a-z0-9_:-]+$/i)
+    .default("cf:"),
+
+  /** Dozwolone źródła (nagłówek Origin) żądań zmieniających dane – ochrona przed CSRF. */
+  WEB_ORIGINS: z
+    .string()
+    .default("http://localhost:3000")
+    .transform((s) =>
+      s
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.url()).min(1)),
+  /** Ciasteczko sesji tylko przez HTTPS. Na produkcji wymagane (sprawdzane niżej). */
+  SESSION_COOKIE_SECURE: z.stringbool().default(false),
+});
+
+const schema = baseSchema.superRefine((cfg, ctx) => {
+  if (cfg.NODE_ENV === "production" && !cfg.SESSION_COOKIE_SECURE) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["SESSION_COOKIE_SECURE"],
+      message: "na produkcji musi być true (ciasteczko sesji tylko przez HTTPS)",
+    });
+  }
 });
 
 export type AppConfig = z.infer<typeof schema>;
