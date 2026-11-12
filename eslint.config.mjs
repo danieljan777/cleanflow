@@ -21,6 +21,12 @@ export default defineConfig(
     },
   },
   {
+    rules: {
+      // Moduły NestJS to klasy z dekoratorem @Module i często bez ciała – to zamierzone.
+      "@typescript-eslint/no-extraneous-class": ["error", { allowWithDecorator: true }],
+    },
+  },
+  {
     files: ["**/*.js", "**/*.mjs", "**/*.cjs"],
     extends: [tseslint.configs.disableTypeChecked],
   },
