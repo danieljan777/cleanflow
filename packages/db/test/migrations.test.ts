@@ -1,55 +1,32 @@
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { connectionFromEnv, loadRootEnv } from "../src/env.js";
 import { MIGRATIONS_DIR, runMigrations } from "../src/migrate.js";
+import { createTestDatabase, expectPgError, SQLSTATE, type TestDatabase } from "./helpers.js";
 
 /**
- * Migracje uruchamiane od zera na jednorazowej bazie – wymaga działającego `docker compose`.
+ * Migracje uruchamiane od zera na jednorazowej bazie (jako owner) – wymaga działającego `docker compose`.
  * Baza testowa jest usuwana w afterAll, także gdy testy nie przejdą.
  */
 const PKG_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DRIZZLE_KIT = join(PKG_DIR, "node_modules", ".bin", "drizzle-kit");
 
-let admin: pg.Client;
+const { CHECK_VIOLATION, UNIQUE_VIOLATION } = SQLSTATE;
+
+let testDb: TestDatabase;
 let db: pg.Pool;
-let dbConfig: pg.PoolConfig;
-const testDb = `cleanflow_test_${randomBytes(4).toString("hex")}`;
-
-/** Oczekuje, że zapytanie zostanie odrzucone przez bazę z danym kodem SQLSTATE. */
-async function expectPgError(query: Promise<unknown>, code: string, constraint?: string) {
-  const err: unknown = await query.then(
-    () => null,
-    (e: unknown) => e,
-  );
-  expect(err, "zapytanie powinno zostać odrzucone").toBeInstanceOf(pg.DatabaseError);
-  const dbErr = err as pg.DatabaseError;
-  expect(dbErr.code).toBe(code);
-  if (constraint) expect(dbErr.constraint).toBe(constraint);
-}
-
-const CHECK_VIOLATION = "23514";
-const UNIQUE_VIOLATION = "23505";
 
 beforeAll(async () => {
-  loadRootEnv();
-  const base = connectionFromEnv();
-  admin = new pg.Client(base);
-  await admin.connect();
-  await admin.query(`CREATE DATABASE "${testDb}"`);
-  dbConfig = { ...base, database: testDb };
-  await runMigrations(dbConfig);
-  db = new pg.Pool(dbConfig);
+  testDb = await createTestDatabase();
+  db = new pg.Pool(testDb.owner);
 });
 
 afterAll(async () => {
   await db.end();
-  await admin.query(`DROP DATABASE IF EXISTS "${testDb}" WITH (FORCE)`);
-  await admin.end();
+  await testDb.drop();
 });
 
 describe("migracje od zera", () => {
@@ -74,7 +51,7 @@ describe("migracje od zera", () => {
       (await db.query<{ n: string }>("select count(*) as n from drizzle.__drizzle_migrations"))
         .rows[0]?.n;
     const before = await count();
-    await runMigrations(dbConfig);
+    await runMigrations(testDb.owner);
     expect(await count()).toBe(before);
   });
 });

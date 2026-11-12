@@ -20,6 +20,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
+    "db:setup-roles": "tsc -p tsconfig.build.json && node dist/cli/setup-roles.js",
     "db:migrate": "tsc -p tsconfig.build.json && node dist/cli/migrate.js"
   },
   "dependencies": {

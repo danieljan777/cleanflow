@@ -5,6 +5,7 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { AppModule } from "../src/app.module.js";
+import { DatabaseService } from "../src/infra/database.service.js";
 import { type AppConfig, loadConfig, loadDotEnv } from "../src/config/config.js";
 
 /**
@@ -53,9 +54,23 @@ describe("GET /health", () => {
   });
 
   it("zwraca 503 i 'db: down', gdy hasło do bazy jest błędne", async () => {
-    app = await startApp({ ...baseConfig, POSTGRES_PASSWORD: "zle-haslo" });
+    app = await startApp({ ...baseConfig, DB_APP_PASSWORD: "zle-haslo" });
     const res = await http(app).get("/health");
     expect(res.status).toBe(503);
     expect(res.body).toMatchObject({ status: "error", db: "down" });
+  });
+
+  it("łączy się z bazą jako rola aplikacji – bez SUPERUSER i bez BYPASSRLS", async () => {
+    app = await startApp(baseConfig);
+    const { rows } = await app.get(DatabaseService).pool.query<{
+      current_user: string;
+      rolsuper: boolean;
+      rolbypassrls: boolean;
+    }>(`select current_user, rolsuper, rolbypassrls from pg_roles where rolname = current_user`);
+    expect(rows[0]).toEqual({
+      current_user: baseConfig.DB_APP_USER,
+      rolsuper: false,
+      rolbypassrls: false,
+    });
   });
 });

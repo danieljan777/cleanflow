@@ -12,9 +12,11 @@ const schema = z.object({
 
   POSTGRES_HOST: z.string().min(1).default("127.0.0.1"),
   POSTGRES_PORT: port.default(5432),
-  POSTGRES_USER: z.string().min(1),
-  POSTGRES_PASSWORD: z.string().min(1),
   POSTGRES_DB: z.string().min(1),
+  // API łączy się WYŁĄCZNIE jako rola aplikacji (tylko DML, bez omijania RLS) –
+  // hasło superużytkownika (POSTGRES_PASSWORD) celowo nie jest częścią konfiguracji API.
+  DB_APP_USER: z.string().min(1),
+  DB_APP_PASSWORD: z.string().min(1),
 
   VALKEY_HOST: z.string().min(1).default("127.0.0.1"),
   VALKEY_PORT: port.default(6379),

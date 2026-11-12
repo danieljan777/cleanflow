@@ -1,3 +1,4 @@
 export * from "./schema.js";
-export { connectionFromEnv, loadRootEnv } from "./env.js";
+export { connectionFromEnv, loadRootEnv, type DbConnection, type DbRole } from "./env.js";
 export { MIGRATIONS_DIR, runMigrations } from "./migrate.js";
+export { setupRoles, type RoleCredentials } from "./setup-roles.js";

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig } from "./config.js";
 
 const valid = {
-  POSTGRES_USER: "u",
-  POSTGRES_PASSWORD: "tajne-haslo-pg",
+  DB_APP_USER: "u",
+  DB_APP_PASSWORD: "tajne-haslo-pg",
   POSTGRES_DB: "db",
   VALKEY_PASSWORD: "tajne-haslo-valkey",
 };
@@ -20,18 +20,24 @@ describe("loadConfig", () => {
     });
   });
 
+  it("nie wymaga hasła superużytkownika – API go nie zna", () => {
+    const cfg = loadConfig({ ...valid, POSTGRES_PASSWORD: "admin" });
+    expect(cfg).not.toHaveProperty("POSTGRES_PASSWORD");
+    expect(cfg).not.toHaveProperty("POSTGRES_USER");
+  });
+
   it("zamienia porty z tekstu na liczby", () => {
     expect(loadConfig({ ...valid, API_PORT: "4000" }).API_PORT).toBe(4000);
   });
 
   it("odrzuca brakujące hasło i niepoprawny port, wymieniając nazwy zmiennych", () => {
-    const zle = { ...valid, POSTGRES_PASSWORD: undefined, API_PORT: "99999" };
+    const zle = { ...valid, DB_APP_PASSWORD: undefined, API_PORT: "99999" };
     expect(() => loadConfig(zle)).toThrow(ConfigError);
     try {
       loadConfig(zle);
     } catch (e) {
       const msg = (e as Error).message;
-      expect(msg).toContain("POSTGRES_PASSWORD");
+      expect(msg).toContain("DB_APP_PASSWORD");
       expect(msg).toContain("API_PORT");
     }
   });

@@ -12,8 +12,8 @@ export class DatabaseService implements OnModuleDestroy {
     this.pool = new pg.Pool({
       host: config.POSTGRES_HOST,
       port: config.POSTGRES_PORT,
-      user: config.POSTGRES_USER,
-      password: config.POSTGRES_PASSWORD,
+      user: config.DB_APP_USER,
+      password: config.DB_APP_PASSWORD,
       database: config.POSTGRES_DB,
       max: 10,
       connectionTimeoutMillis: 2_000,
