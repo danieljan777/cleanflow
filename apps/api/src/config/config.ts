@@ -40,6 +40,18 @@ const baseSchema = z.object({
     .pipe(z.array(z.url()).min(1)),
   /** Ciasteczko sesji tylko przez HTTPS. Na produkcji wymagane (sprawdzane niżej). */
   SESSION_COOKIE_SECURE: z.stringbool().default(false),
+
+  /** Adres aplikacji w przeglądarce – podstawa linków w e-mailach (np. reset hasła). */
+  WEB_APP_URL: z.url().default("http://localhost:3000"),
+
+  /** Poczta wychodząca. Lokalnie Mailpit (bez TLS i logowania), podgląd: http://localhost:8025. */
+  SMTP_HOST: z.string().min(1).default("127.0.0.1"),
+  SMTP_PORT: port.default(1025),
+  /** true = TLS od początku połączenia (port 465). Przy false nodemailer i tak próbuje STARTTLS. */
+  SMTP_SECURE: z.stringbool().default(false),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: z.string().min(1).optional(),
+  MAIL_FROM: z.string().min(3).default("CleanFlow <no-reply@cleanflow.local>"),
 });
 
 const schema = baseSchema.superRefine((cfg, ctx) => {
@@ -48,6 +60,20 @@ const schema = baseSchema.superRefine((cfg, ctx) => {
       code: "custom",
       path: ["SESSION_COOKIE_SECURE"],
       message: "na produkcji musi być true (ciasteczko sesji tylko przez HTTPS)",
+    });
+  }
+  if (cfg.NODE_ENV === "production" && !cfg.WEB_APP_URL.startsWith("https://")) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["WEB_APP_URL"],
+      message: "na produkcji musi zaczynać się od https:// (linki z tokenami w e-mailach)",
+    });
+  }
+  if (Boolean(cfg.SMTP_USER) !== Boolean(cfg.SMTP_PASSWORD)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["SMTP_USER"],
+      message: "SMTP_USER i SMTP_PASSWORD podaje się razem albo wcale",
     });
   }
 });

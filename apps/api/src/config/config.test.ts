@@ -47,11 +47,28 @@ describe("loadConfig", () => {
   });
 
   it("produkcja wymaga SESSION_COOKIE_SECURE=true", () => {
-    expect(() => loadConfig({ ...valid, NODE_ENV: "production" })).toThrow(/SESSION_COOKIE_SECURE/);
-    expect(
-      loadConfig({ ...valid, NODE_ENV: "production", SESSION_COOKIE_SECURE: "true" })
-        .SESSION_COOKIE_SECURE,
-    ).toBe(true);
+    const prod = { ...valid, NODE_ENV: "production", WEB_APP_URL: "https://app.cleanflow.pl" };
+    expect(() => loadConfig(prod)).toThrow(/SESSION_COOKIE_SECURE/);
+    expect(loadConfig({ ...prod, SESSION_COOKIE_SECURE: "true" }).SESSION_COOKIE_SECURE).toBe(true);
+  });
+
+  it("produkcja wymaga WEB_APP_URL z https:// (linki z tokenami w e-mailach)", () => {
+    const prod = { ...valid, NODE_ENV: "production", SESSION_COOKIE_SECURE: "true" };
+    expect(() => loadConfig(prod)).toThrow(/WEB_APP_URL/);
+    expect(() => loadConfig({ ...prod, WEB_APP_URL: "http://app.cleanflow.pl" })).toThrow(
+      /WEB_APP_URL/,
+    );
+  });
+
+  it("poczta: domyślnie lokalny Mailpit; SMTP_USER i SMTP_PASSWORD tylko razem", () => {
+    expect(loadConfig(valid)).toMatchObject({
+      SMTP_HOST: "127.0.0.1",
+      SMTP_PORT: 1025,
+      SMTP_SECURE: false,
+      WEB_APP_URL: "http://localhost:3000",
+    });
+    expect(() => loadConfig({ ...valid, SMTP_USER: "u" })).toThrow(/SMTP_USER/);
+    expect(loadConfig({ ...valid, SMTP_USER: "u", SMTP_PASSWORD: "p" }).SMTP_USER).toBe("u");
   });
 
   it("odrzuca brakujące hasło i niepoprawny port, wymieniając nazwy zmiennych", () => {

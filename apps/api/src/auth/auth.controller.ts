@@ -9,7 +9,15 @@ import {
   Req,
   Res,
 } from "@nestjs/common";
-import { fieldErrors, loginSchema, registerSchema, switchTenantSchema } from "@cleanflow/shared";
+import {
+  changePasswordSchema,
+  fieldErrors,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+  switchTenantSchema,
+} from "@cleanflow/shared";
 import type { Response } from "express";
 import type { z } from "zod";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
@@ -92,8 +100,63 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     await this.auth.logout(authOf(req).token);
+    this.clearCookie(res);
+  }
+
+  /** Wylogowanie ze wszystkich urządzeń (np. zgubiony telefon). */
+  @Post("logout-all")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logoutAll(
+    @Req() req: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.auth.logoutAll(authOf(req).userId);
+    this.clearCookie(res);
+  }
+
+  private clearCookie(res: Response) {
     const opts = { ...sessionCookieOptions(this.config), maxAge: undefined };
     res.clearCookie(sessionCookieName(this.config), opts);
+  }
+
+  /** Zawsze 202 – nie zdradza, czy konto istnieje. */
+  @Public()
+  @Post("password/forgot")
+  @HttpCode(HttpStatus.ACCEPTED)
+  async forgotPassword(
+    @Body() body: unknown,
+    @Req() req: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const input = parse(forgotPasswordSchema, body);
+    await this.withRetryAfter(res, () => this.auth.forgotPassword(input, req.ip ?? "unknown"));
+  }
+
+  @Public()
+  @Post("password/reset")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetPassword(
+    @Body() body: unknown,
+    @Req() req: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const input = parse(resetPasswordSchema, body);
+    await this.withRetryAfter(res, () => this.auth.resetPassword(input, req.ip ?? "unknown"));
+  }
+
+  /** Zmiana hasła: inne urządzenia wylogowane, bieżące dostaje nowy token w ciasteczku. */
+  @Post("password/change")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async changePassword(
+    @Body() body: unknown,
+    @Req() req: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const input = parse(changePasswordSchema, body);
+    const { token } = await this.withRetryAfter(res, () =>
+      this.auth.changePassword(authOf(req), input),
+    );
+    this.setCookie(res, token);
   }
 
   @Get("me")

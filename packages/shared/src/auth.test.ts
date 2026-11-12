@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  changePasswordSchema,
   fieldErrors,
+  forgotPasswordSchema,
   loginSchema,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   registerSchema,
+  resetPasswordSchema,
   switchTenantSchema,
 } from "./auth.js";
 
@@ -107,5 +110,46 @@ describe("switchTenantSchema", () => {
     expect(
       switchTenantSchema.safeParse({ tenantId: "0195f4f0-7b1c-7e2a-9b3c-1d2e3f4a5b6c" }).success,
     ).toBe(true);
+  });
+});
+
+describe("resetPasswordSchema", () => {
+  const token = "A".repeat(43);
+
+  it("przyjmuje token 43 znaki base64url i hasło spełniające zasady", () => {
+    expect(resetPasswordSchema.safeParse({ token, password: valid.password }).success).toBe(true);
+  });
+
+  it("odrzuca token o złym formacie i za krótkie hasło", () => {
+    const r = resetPasswordSchema.safeParse({ token: `${token}=`, password: "krotkie" });
+    expect(r.success ? {} : fieldErrors(r.error)).toEqual({
+      token: "reset_token_invalid",
+      password: "password_too_short",
+    });
+  });
+});
+
+describe("changePasswordSchema", () => {
+  it("nowe hasło musi różnić się od obecnego", () => {
+    const r = changePasswordSchema.safeParse({
+      currentPassword: valid.password,
+      newPassword: valid.password,
+    });
+    expect(r.success ? {} : fieldErrors(r.error)).toEqual({
+      newPassword: "password_same_as_current",
+    });
+  });
+
+  it("obecne hasło nie podlega zasadom długości (mogło powstać według starszych reguł)", () => {
+    expect(
+      changePasswordSchema.safeParse({ currentPassword: "stare", newPassword: valid.password })
+        .success,
+    ).toBe(true);
+  });
+});
+
+describe("forgotPasswordSchema", () => {
+  it("normalizuje e-mail", () => {
+    expect(forgotPasswordSchema.parse({ email: " Ola@X.PL " }).email).toBe("ola@x.pl");
   });
 });

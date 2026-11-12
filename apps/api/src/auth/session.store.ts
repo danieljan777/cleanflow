@@ -40,12 +40,31 @@ export class SessionStore {
     return `${this.config.VALKEY_KEY_PREFIX}session:${SessionStore.hashToken(token)}`;
   }
 
+  /**
+   * Indeks sesji osoby: zbiór skrótów jej tokenów – potrzebny do „wyloguj wszędzie”
+   * (zmiana/reset hasła). Wpisy po wygasłych sesjach są nieszkodliwe (DEL nieistniejącego klucza).
+   */
+  private userKey(userId: string): string {
+    return `${this.config.VALKEY_KEY_PREFIX}user_sessions:${userId}`;
+  }
+
+  private sessionKeyFromHash(hash: string): string {
+    return `${this.config.VALKEY_KEY_PREFIX}session:${hash}`;
+  }
+
   /** Tworzy NOWĄ sesję (nowy token przy każdym logowaniu – ochrona przed session fixation). */
   async create(userId: string, tenantId: string): Promise<{ token: string; data: SessionData }> {
     const token = randomBytes(32).toString("base64url");
     const now = Date.now();
     const data: SessionData = { userId, tenantId, createdAt: now, lastSeenAt: now };
-    await this.valkey.client.set(this.key(token), JSON.stringify(data), "EX", SESSION_IDLE_TTL_S);
+    const userKey = this.userKey(userId);
+    await this.valkey.client
+      .multi()
+      .set(this.key(token), JSON.stringify(data), "EX", SESSION_IDLE_TTL_S)
+      .sadd(userKey, SessionStore.hashToken(token))
+      // indeks żyje tyle, ile najdłużej może żyć najnowsza sesja
+      .expire(userKey, Math.ceil(SESSION_MAX_AGE_MS / 1000))
+      .exec();
     return { token, data };
   }
 
@@ -91,6 +110,29 @@ export class SessionStore {
 
   async destroy(token: string): Promise<void> {
     if (!TOKEN_FORMAT.test(token)) return;
-    await this.valkey.client.del(this.key(token));
+    const key = this.key(token);
+    const raw = await this.valkey.client.get(key);
+    await this.valkey.client.del(key);
+    if (!raw) return;
+    try {
+      const { userId } = JSON.parse(raw) as SessionData;
+      await this.valkey.client.srem(this.userKey(userId), SessionStore.hashToken(token));
+    } catch {
+      // uszkodzony wpis – sama sesja już usunięta
+    }
+  }
+
+  /**
+   * Usuwa wszystkie sesje osoby (np. po zmianie lub resecie hasła).
+   * `exceptToken` – sesja, która ma pozostać (bieżące urządzenie). Zwraca liczbę usuniętych sesji.
+   */
+  async destroyAllForUser(userId: string, exceptToken?: string): Promise<number> {
+    const userKey = this.userKey(userId);
+    const keep = exceptToken ? SessionStore.hashToken(exceptToken) : null;
+    const hashes = (await this.valkey.client.smembers(userKey)).filter((h) => h !== keep);
+    if (!hashes.length) return 0;
+    const removed = await this.valkey.client.del(...hashes.map((h) => this.sessionKeyFromHash(h)));
+    await this.valkey.client.srem(userKey, ...hashes);
+    return removed;
   }
 }

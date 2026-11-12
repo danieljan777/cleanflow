@@ -116,6 +116,34 @@ describe("SessionStore", () => {
     expect(await store.get(token)).toBeNull();
   });
 
+  it("indeks sesji osoby zawiera skróty, nie tokeny; destroy usuwa wpis z indeksu", async () => {
+    const owner = randomUUID();
+    const { token } = await store.create(owner, tenantId);
+    const indexKey = `${env.config.VALKEY_KEY_PREFIX}user_sessions:${owner}`;
+    expect(await env.valkey.client.smembers(indexKey)).toEqual([SessionStore.hashToken(token)]);
+    await store.destroy(token);
+    expect(await env.valkey.client.smembers(indexKey)).toEqual([]);
+  });
+
+  it("destroyAllForUser usuwa wszystkie sesje osoby, oprócz wskazanej; innych osób nie rusza", async () => {
+    const owner = randomUUID();
+    const other = randomUUID();
+    const a = await store.create(owner, tenantId);
+    const b = await store.create(owner, tenantId);
+    const c = await store.create(owner, tenantId);
+    const foreign = await store.create(other, tenantId);
+
+    expect(await store.destroyAllForUser(owner, c.token)).toBe(2);
+    expect(await store.get(a.token)).toBeNull();
+    expect(await store.get(b.token)).toBeNull();
+    expect(await store.get(c.token)).not.toBeNull();
+    expect(await store.get(foreign.token)).not.toBeNull();
+
+    expect(await store.destroyAllForUser(owner)).toBe(1);
+    expect(await store.get(c.token)).toBeNull();
+    expect(await store.destroyAllForUser(owner)).toBe(0);
+  });
+
   it("uszkodzony JSON w Valkey → null i usunięcie klucza", async () => {
     const token = "C".repeat(43);
     await env.valkey.client.set(keyOf(token), "{nie-json", "EX", 60);

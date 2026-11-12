@@ -20,6 +20,24 @@ export interface TestDatabase {
   drop(): Promise<void>;
 }
 
+/**
+ * Role (owner, app, cleanflow_auth) są wspólne dla całego serwera PostgreSQL – równoległe
+ * `setupRoles` z kilku plików lub pakietów testów kończą się błędem „tuple concurrently updated”.
+ * Blokada doradcza na bazie głównej (wspólnej dla wszystkich procesów) szereguje tylko ten etap;
+ * migracje w osobnych bazach dalej biegną równolegle.
+ */
+async function withSetupLock<T>(adminBase: DbConnection, fn: () => Promise<T>): Promise<T> {
+  const c = new pg.Client(adminBase);
+  await c.connect();
+  try {
+    await c.query("select pg_advisory_lock(hashtext('cleanflow:test-setup-roles'))");
+    return await fn();
+  } finally {
+    // Zamknięcie połączenia zwalnia blokadę także wtedy, gdy unlock się nie wykona.
+    await c.end();
+  }
+}
+
 export async function createTestDatabase(): Promise<TestDatabase> {
   if (process.env.NODE_ENV === "production") {
     throw new Error("createTestDatabase nie może działać w środowisku produkcyjnym");
@@ -53,7 +71,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   }
 
   try {
-    await setupRoles(admin, owner, app);
+    await withSetupLock(adminBase, () => setupRoles(admin, owner, app));
     await runMigrations(owner);
   } catch (e) {
     // Nieudane przygotowanie nie może zostawić bazy na serwerze (afterAll nie dostanie jej nazwy).

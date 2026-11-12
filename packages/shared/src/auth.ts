@@ -68,6 +68,32 @@ export const switchTenantSchema = z.object({
 });
 export type SwitchTenantInput = z.infer<typeof switchTenantSchema>;
 
+export const forgotPasswordSchema = z.object({ email });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** Token resetu z linku w e-mailu: 32 losowe bajty w base64url (43 znaki). */
+export const resetPasswordSchema = z.object({
+  token: z
+    .string({ error: "reset_token_invalid" })
+    .regex(/^[A-Za-z0-9_-]{43}$/, { error: "reset_token_invalid" }),
+  password: newPassword,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ error: "password_required" })
+      .min(1, { error: "password_required" })
+      .max(1024, { error: "password_too_long" }),
+    newPassword,
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    path: ["newPassword"],
+    error: "password_same_as_current",
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 /** Zamienia błąd walidacji na mapę „pole → kod błędu” (pierwszy błąd każdego pola). */
 export function fieldErrors(error: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

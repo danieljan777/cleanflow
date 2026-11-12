@@ -1,10 +1,19 @@
-import { createHash } from "node:crypto";
-import { HttpStatus, Injectable } from "@nestjs/common";
+import { createHash, randomBytes } from "node:crypto";
+import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import { withTenant } from "@cleanflow/db";
-import type { LoginInput, RegisterInput } from "@cleanflow/shared";
+import type {
+  ChangePasswordInput,
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+} from "@cleanflow/shared";
 import { sql } from "drizzle-orm";
 import pg from "pg";
+import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { DatabaseService } from "../infra/database.service.js";
+import { MailService } from "../mail/mail.service.js";
+import { fill, mailMessages } from "../mail/messages.js";
 import { ApiError, TooManyAttemptsError } from "./errors.js";
 import { PasswordService } from "./password.service.js";
 import { RateLimiter } from "./rate-limiter.js";
@@ -15,6 +24,19 @@ export const LIMITS = {
   loginPerEmailIp: { limit: 5, windowS: 15 * 60 },
   loginPerIp: { limit: 50, windowS: 15 * 60 },
   registerPerIp: { limit: 10, windowS: 60 * 60 },
+  forgotPerEmail: { limit: 3, windowS: 60 * 60 },
+  forgotPerIp: { limit: 10, windowS: 60 * 60 },
+  resetPerIp: { limit: 10, windowS: 15 * 60 },
+  changePerUser: { limit: 5, windowS: 15 * 60 },
+} as const;
+
+/** Ważność linku do resetu hasła. */
+export const RESET_TOKEN_TTL_MIN = 30;
+
+/** Ścieżki frontendu w linkach e-mail (stałe niezależnie od języka interfejsu). */
+export const WEB_PATHS = {
+  resetPassword: "/reset-password",
+  forgotPassword: "/forgot-password",
 } as const;
 
 export interface TenantSummary {
@@ -32,13 +54,20 @@ export interface SessionView {
 /** E-mail w kluczach Valkey tylko jako skrót – bez danych osobowych w pamięci podręcznej. */
 const emailKey = (email: string) => createHash("sha256").update(email).digest("hex").slice(0, 32);
 
+/** Skrót tokenu resetu w postaci zapisywanej w bazie (bytea, 32 bajty). */
+const sha256 = (token: string) => createHash("sha256").update(token).digest();
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly db: DatabaseService,
     private readonly passwords: PasswordService,
     private readonly sessions: SessionStore,
     private readonly limiter: RateLimiter,
+    private readonly mail: MailService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   /** Wszystkie limity są liczone; blokuje najdłuższy czas oczekiwania spośród przekroczonych. */
@@ -105,6 +134,7 @@ export class AuthService {
     if (!found || !ok) throw new ApiError(HttpStatus.UNAUTHORIZED, "auth.invalid_credentials");
 
     await this.limiter.reset(perEmail);
+    await this.upgradeHashIfNeeded(found.user_id, found.password_hash, input.password);
     const tenants = await this.tenants(found.user_id);
     const first = tenants[0];
     if (!first) throw new ApiError(HttpStatus.FORBIDDEN, "auth.no_active_membership");
@@ -127,6 +157,128 @@ export class AuthService {
 
   async logout(token: string): Promise<void> {
     await this.sessions.destroy(token);
+  }
+
+  async logoutAll(userId: string): Promise<void> {
+    await this.sessions.destroyAllForUser(userId);
+  }
+
+  /**
+   * Przeliczenie skrótu ze starszymi (słabszymi) parametrami Argon2 – tylko teraz znamy jawne hasło.
+   * „Porównaj i zamień”: jeśli w międzyczasie hasło zmieniono inną drogą, nic nie nadpisujemy.
+   * Błąd nie może zablokować logowania.
+   */
+  private async upgradeHashIfNeeded(userId: string, oldHash: string, password: string) {
+    if (!this.passwords.needsRehash(oldHash)) return;
+    try {
+      const newHash = await this.passwords.hash(password);
+      await this.db.pool.query("select auth.set_password_hash($1, $2, $3)", [
+        userId,
+        oldHash,
+        newHash,
+      ]);
+    } catch (e) {
+      this.logger.warn(`Nie przeliczono skrótu hasła: ${(e as Error).message}`);
+    }
+  }
+
+  /**
+   * „Nie pamiętam hasła”. Odpowiedź jest zawsze taka sama i natychmiastowa – zapytanie do bazy
+   * i wysyłka e-maila dzieją się w tle, więc ani treść, ani czas odpowiedzi nie zdradzają,
+   * czy konto istnieje. Limit na e-mail po cichu pomija wysyłkę (ochrona skrzynki ofiary).
+   */
+  async forgotPassword(input: ForgotPasswordInput, ip: string): Promise<void> {
+    await this.enforce({ key: `forgot:ip:${ip}`, ...LIMITS.forgotPerIp });
+    const perEmail = await this.limiter.hit(
+      `forgot:email:${emailKey(input.email)}`,
+      LIMITS.forgotPerEmail.limit,
+      LIMITS.forgotPerEmail.windowS,
+    );
+    if (!perEmail.allowed) return;
+    void this.sendResetLink(input.email).catch((e: unknown) => {
+      this.logger.error(`Reset hasła – błąd w tle: ${(e as Error).message}`);
+    });
+  }
+
+  private async sendResetLink(email: string): Promise<void> {
+    const token = randomBytes(32).toString("base64url");
+    const { rows } = await this.db.pool.query<{ full_name: string; locale: string }>(
+      "select full_name, locale from auth.reset_request($1, $2, $3::interval)",
+      [email, sha256(token), `${String(RESET_TOKEN_TTL_MIN)} minutes`],
+    );
+    const user = rows[0];
+    if (!user) return; // nieznany adres – nic nie wysyłamy, odpowiedź HTTP była ta sama
+
+    const m = mailMessages(user.locale).passwordReset;
+    // Token we fragmencie (#) – przeglądarka nie wysyła go do serwera ani w nagłówku Referer.
+    const url = `${this.webUrl(WEB_PATHS.resetPassword)}#token=${token}`;
+    await this.mail.send({
+      to: email,
+      subject: m.subject,
+      text: fill(m.text, { name: user.full_name, url, minutes: RESET_TOKEN_TTL_MIN }),
+    });
+  }
+
+  /** Ustawienie nowego hasła tokenem z e-maila; wylogowuje osobę ze wszystkich urządzeń. */
+  async resetPassword(input: ResetPasswordInput, ip: string): Promise<void> {
+    await this.enforce({ key: `reset:ip:${ip}`, ...LIMITS.resetPerIp });
+    const newHash = await this.passwords.hash(input.password);
+    const { rows } = await this.db.pool.query<{ user_id: string | null }>(
+      "select auth.reset_consume($1, $2) as user_id",
+      [sha256(input.token), newHash],
+    );
+    const userId = rows[0]?.user_id;
+    if (!userId) throw new ApiError(HttpStatus.BAD_REQUEST, "auth.reset_token_invalid");
+    await this.sessions.destroyAllForUser(userId);
+  }
+
+  /**
+   * Zmiana hasła przez zalogowaną osobę. Wymaga obecnego hasła; wylogowuje WSZYSTKIE sesje
+   * i zwraca nowy token dla bieżącego urządzenia (stary przestaje działać).
+   */
+  async changePassword(
+    auth: { userId: string; tenantId: string },
+    input: ChangePasswordInput,
+  ): Promise<{ token: string }> {
+    await this.enforce({ key: `change:user:${auth.userId}`, ...LIMITS.changePerUser });
+    const view = await this.view(auth.userId, auth.tenantId);
+    const { rows } = await this.db.pool.query<{ user_id: string; password_hash: string }>(
+      "select * from auth.login_lookup($1)",
+      [view.user.email],
+    );
+    const current = rows[0];
+    const ok = await this.passwords.verify(current?.password_hash ?? null, input.currentPassword);
+    if (!current || !ok) throw new ApiError(HttpStatus.UNAUTHORIZED, "auth.invalid_credentials");
+
+    const newHash = await this.passwords.hash(input.newPassword);
+    const changed = await this.db.pool.query<{ ok: boolean }>(
+      "select auth.set_password_hash($1, $2, $3) as ok",
+      [auth.userId, current.password_hash, newHash],
+    );
+    // Hasło zmienione równolegle inną drogą (np. reset) – nie nadpisujemy, prosimy o ponowienie.
+    if (!changed.rows[0]?.ok)
+      throw new ApiError(HttpStatus.CONFLICT, "auth.password_changed_concurrently");
+
+    await this.sessions.destroyAllForUser(auth.userId);
+    const { token } = await this.sessions.create(auth.userId, auth.tenantId);
+
+    const m = mailMessages(view.user.locale).passwordChanged;
+    this.mail.sendInBackground(
+      {
+        to: view.user.email,
+        subject: m.subject,
+        text: fill(m.text, {
+          name: view.user.fullName,
+          url: this.webUrl(WEB_PATHS.forgotPassword),
+        }),
+      },
+      "powiadomienie o zmianie hasła",
+    );
+    return { token };
+  }
+
+  private webUrl(path: string): string {
+    return new URL(path, this.config.WEB_APP_URL).toString();
   }
 
   private async tenants(userId: string): Promise<TenantSummary[]> {

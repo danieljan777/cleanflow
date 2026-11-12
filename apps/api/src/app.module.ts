@@ -11,6 +11,7 @@ import { APP_CONFIG, type AppConfig } from "./config/config.js";
 import { HealthController } from "./health/health.controller.js";
 import { DatabaseService } from "./infra/database.service.js";
 import { ValkeyService } from "./infra/valkey.service.js";
+import { MailService } from "./mail/mail.service.js";
 
 @Module({})
 export class AppModule {
@@ -27,6 +28,7 @@ export class AppModule {
         PasswordService,
         SessionStore,
         RateLimiter,
+        MailService,
         AuthService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
         { provide: APP_GUARD, useClass: OriginGuard },
