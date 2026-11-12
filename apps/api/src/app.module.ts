@@ -3,6 +3,7 @@ import { APP_GUARD } from "@nestjs/core";
 import { AuthController } from "./auth/auth.controller.js";
 import { AuthGuard } from "./auth/auth.guard.js";
 import { AuthService } from "./auth/auth.service.js";
+import { MfaChallengeStore } from "./auth/mfa.challenge.js";
 import { MfaController } from "./auth/mfa.controller.js";
 import { MfaCrypto } from "./auth/mfa.crypto.js";
 import { MfaService } from "./auth/mfa.service.js";
@@ -34,6 +35,7 @@ export class AppModule {
         MailService,
         MfaCrypto,
         MfaService,
+        MfaChallengeStore,
         AuthService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
         { provide: APP_GUARD, useClass: OriginGuard },

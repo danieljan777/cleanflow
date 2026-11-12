@@ -1,19 +1,53 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res } from "@nestjs/common";
+import { Body, Controller, HttpCode, HttpStatus, Inject, Post, Req, Res } from "@nestjs/common";
 import { mfaCodeSchema, mfaDisableSchema } from "@cleanflow/shared";
 import type { Response } from "express";
+import { APP_CONFIG, type AppConfig } from "../config/config.js";
+import { AllowWithoutMfa } from "./allow-without-mfa.decorator.js";
 import type { AuthedRequest } from "./auth.guard.js";
-import { AuthService } from "./auth.service.js";
+import { AuthService, type SessionView } from "./auth.service.js";
+import {
+  clearOptions,
+  mfaCookieName,
+  mfaCookieOptions,
+  readCookie,
+  sessionCookieName,
+  sessionCookieOptions,
+} from "./cookies.js";
+import { ApiError } from "./errors.js";
 import { authOf, parse, withRetryAfter } from "./http.js";
 import { MfaService } from "./mfa.service.js";
+import { Public } from "./public.decorator.js";
 
-/** Konfiguracja 2FA zalogowanej osoby. Drugi etap logowania – krok 7c-2b. */
+/** Konfiguracja 2FA zalogowanej osoby oraz drugi etap logowania (`verify`). */
 @Controller("auth/mfa")
 export class MfaController {
   constructor(
     private readonly mfa: MfaService,
     private readonly auth: AuthService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  /** Drugi etap logowania: kod z aplikacji lub zapasowy → pełna sesja. */
+  @Public()
+  @Post("verify")
+  @HttpCode(HttpStatus.OK)
+  async verify(
+    @Body() body: unknown,
+    @Req() req: AuthedRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<SessionView> {
+    const { code } = parse(mfaCodeSchema, body);
+    const challenge = readCookie(req.headers.cookie, mfaCookieName(this.config));
+    if (!challenge) throw new ApiError(HttpStatus.UNAUTHORIZED, "auth.mfa_challenge_expired");
+    const { token, view } = await withRetryAfter(res, () =>
+      this.auth.completeMfaLogin(challenge, code),
+    );
+    res.clearCookie(mfaCookieName(this.config), clearOptions(mfaCookieOptions(this.config)));
+    res.cookie(sessionCookieName(this.config), token, sessionCookieOptions(this.config));
+    return view;
+  }
+
+  @AllowWithoutMfa()
   @Post("setup")
   @HttpCode(HttpStatus.OK)
   async setup(@Req() req: AuthedRequest): Promise<{ otpauthUri: string; secret: string }> {
@@ -22,6 +56,7 @@ export class MfaController {
     return this.mfa.setup(a.userId, view.user.email);
   }
 
+  @AllowWithoutMfa()
   @Post("enable")
   @HttpCode(HttpStatus.OK)
   async enable(

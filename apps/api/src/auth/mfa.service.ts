@@ -14,11 +14,24 @@ export const TOTP_WINDOW = 1;
 export const RECOVERY_CODES_COUNT = 10;
 /** Ile czasu ma osoba na zeskanowanie QR i wpisanie pierwszego kodu. */
 export const SETUP_TTL_S = 10 * 60;
-export const MFA_LIMIT = { limit: 5, windowS: 15 * 60 } as const;
+/** Limit prób kodu przy konfiguracji 2FA (włącz, wyłącz, nowe kody). */
+export const MFA_LIMIT = { key: "mfa:user", limit: 5, windowS: 15 * 60 } as const;
+/**
+ * Limit prób kodu przy logowaniu – na OSOBĘ, ponad limitem jednego wyzwania (5): zaczynanie
+ * logowania od nowa nie daje kolejnych prób bez końca.
+ */
+export const MFA_LOGIN_LIMIT = { key: "mfa-login:user", limit: 10, windowS: 15 * 60 } as const;
+type MfaLimit = typeof MFA_LIMIT | typeof MFA_LOGIN_LIMIT;
 
 export interface MfaStatus {
   enabled: boolean;
   recoveryCodesLeft: number;
+  /** 2FA obowiązkowe (właściciel prawdziwej, nie-demo firmy). */
+  required: boolean;
+  /** Do kiedy trzeba włączyć 2FA (ISO 8601); null, gdy nieobowiązkowe. */
+  deadline: string | null;
+  /** Termin minął, a 2FA nadal wyłączone – dostęp ograniczony do konfiguracji 2FA. */
+  blocked: boolean;
 }
 
 const isTotpCode = (code: string) => /^\d{6}$/.test(code);
@@ -50,22 +63,31 @@ export class MfaService {
     return `${this.config.VALKEY_KEY_PREFIX}mfa_setup:${userId}`;
   }
 
-  private limitKey(userId: string) {
-    return `mfa:user:${userId}`;
-  }
-
-  private async enforceLimit(userId: string) {
-    const r = await this.limiter.hit(this.limitKey(userId), MFA_LIMIT.limit, MFA_LIMIT.windowS);
+  private async enforceLimit(userId: string, l: MfaLimit = MFA_LIMIT) {
+    const r = await this.limiter.hit(`${l.key}:${userId}`, l.limit, l.windowS);
     if (!r.allowed) throw new TooManyAttemptsError(r.retryAfterS);
   }
 
-  async status(userId: string): Promise<MfaStatus> {
-    const { rows } = await this.db.pool.query<{ enabled: boolean; recovery_codes_left: number }>(
-      "select * from auth.mfa_status($1)",
-      [userId],
-    );
+  /** Stan 2FA i obowiązek dla właściciela (wariant a: MFA_OWNER_GRACE_DAYS dni na włączenie). */
+  async status(userId: string, now = Date.now()): Promise<MfaStatus> {
+    const { rows } = await this.db.pool.query<{
+      enabled: boolean;
+      recovery_codes_left: number;
+      owner_since: Date | null;
+    }>("select * from auth.mfa_policy($1)", [userId]);
     const r = rows[0];
-    return { enabled: r?.enabled ?? false, recoveryCodesLeft: r?.recovery_codes_left ?? 0 };
+    const enabled = r?.enabled ?? false;
+    const ownerSince = r?.owner_since ?? null;
+    const deadline = ownerSince
+      ? new Date(ownerSince.getTime() + this.config.MFA_OWNER_GRACE_DAYS * 86_400_000)
+      : null;
+    return {
+      enabled,
+      recoveryCodesLeft: r?.recovery_codes_left ?? 0,
+      required: deadline !== null,
+      deadline: deadline?.toISOString() ?? null,
+      blocked: deadline !== null && !enabled && now > deadline.getTime(),
+    };
   }
 
   /**
@@ -107,7 +129,7 @@ export class MfaService {
     if (!rows[0]?.ok) throw new ApiError(HttpStatus.CONFLICT, "auth.mfa_already_enabled");
 
     await this.valkey.client.del(this.setupKey(userId));
-    await this.limiter.reset(this.limitKey(userId));
+    await this.limiter.reset(`${MFA_LIMIT.key}:${userId}`);
     return codes;
   }
 
@@ -115,13 +137,13 @@ export class MfaService {
    * Sprawdza kod z aplikacji ALBO kod zapasowy i go ZUŻYWA (drugi raz nie zadziała).
    * Błędny kod → 400 `auth.mfa_code_invalid`; za dużo prób → 429.
    */
-  async verify(userId: string, code: string): Promise<void> {
-    await this.enforceLimit(userId);
+  async verify(userId: string, code: string, limit: MfaLimit = MFA_LIMIT): Promise<void> {
+    await this.enforceLimit(userId, limit);
     const ok = isTotpCode(code)
       ? await this.useTotp(userId, code)
       : await this.useRecoveryCode(userId, code);
     if (!ok) throw new ApiError(HttpStatus.BAD_REQUEST, "auth.mfa_code_invalid");
-    await this.limiter.reset(this.limitKey(userId));
+    await this.limiter.reset(`${limit.key}:${userId}`);
   }
 
   private async useTotp(userId: string, code: string): Promise<boolean> {

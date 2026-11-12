@@ -36,6 +36,13 @@
       "when": 1794502394269,
       "tag": "0004_mfa",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794503076327,
+      "tag": "0005_mfa_policy",
+      "breakpoints": true
     }
   ]
 }

@@ -57,6 +57,9 @@ const baseSchema = z.object({
    * Klucz główny 2FA: 32 losowe bajty w base64 (`openssl rand -base64 32`). Wymagany – bez
    * wartości domyślnej. Utrata klucza = konta z 2FA nie zalogują się (trzymać w sejfie z kopią).
    */
+  /** Ile dni właściciel firmy ma na włączenie 2FA (liczone od pierwszego członkostwa 'owner'). */
+  MFA_OWNER_GRACE_DAYS: z.coerce.number().int().min(0).max(90).default(14),
+
   MFA_ENCRYPTION_KEY: z
     .string({ error: "wymagany (openssl rand -base64 32)" })
     .refine((s) => /^[A-Za-z0-9+/]{43}=$/.test(s) && Buffer.from(s, "base64").length === 32, {

@@ -1,5 +1,6 @@
 import type { CookieOptions } from "express";
 import type { AppConfig } from "../config/config.js";
+import { MFA_CHALLENGE_TTL_S } from "./mfa.challenge.js";
 import { SESSION_MAX_AGE_MS } from "./session.store.js";
 
 /**
@@ -18,6 +19,20 @@ export function sessionCookieOptions(config: AppConfig): CookieOptions {
     path: "/",
     maxAge: SESSION_MAX_AGE_MS,
   };
+}
+
+/** Ciasteczko etapu pośredniego logowania (hasło OK, czekamy na kod 2FA). */
+export function mfaCookieName(config: AppConfig): string {
+  return config.SESSION_COOKIE_SECURE ? "__Host-cf_mfa" : "cf_mfa";
+}
+
+export function mfaCookieOptions(config: AppConfig): CookieOptions {
+  return { ...sessionCookieOptions(config), maxAge: MFA_CHALLENGE_TTL_S * 1000 };
+}
+
+/** Opcje do usunięcia ciasteczka (bez maxAge – inaczej Express ustawiłby nowe wygaśnięcie). */
+export function clearOptions(options: CookieOptions): CookieOptions {
+  return { ...options, maxAge: undefined };
 }
 
 /** Odczyt jednego ciasteczka z nagłówka `Cookie` (bez dodatkowej biblioteki). */

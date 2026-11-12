@@ -161,3 +161,60 @@ describe("auth.mfa_disable", () => {
     expect(await one<boolean>("select auth.mfa_disable($1) as r", [id])).toBe(false);
   });
 });
+
+describe("auth.mfa_policy – obowiązek 2FA dla właściciela", () => {
+  const policy = async (id: string) =>
+    (await app.query("select * from auth.mfa_policy($1)", [id])).rows[0] as {
+      enabled: boolean;
+      recovery_codes_left: number;
+      owner_since: Date | null;
+    };
+
+  it("właściciel prawdziwej firmy → data najwcześniejszego członkostwa 'owner'", async () => {
+    const id = await user();
+    const p = await policy(id);
+    expect(p.enabled).toBe(false);
+    expect(p.owner_since).toBeInstanceOf(Date);
+
+    // druga, starsza firma – liczy się najwcześniejsza
+    const older = randomUUID();
+    await admin.query(`insert into tenants (id, name) values ($1, 'Starsza')`, [older]);
+    await admin.query(
+      `insert into memberships (tenant_id, user_id, role, created_at)
+       values ($1, $2, 'owner', now() - interval '30 days')`,
+      [older, id],
+    );
+    const p2 = await policy(id);
+    expect(Date.now() - (p2.owner_since?.getTime() ?? 0)).toBeGreaterThan(29 * 86_400_000);
+  });
+
+  it("właściciel wyłącznie firmy demo → owner_since NULL (zwolniony)", async () => {
+    const id = await user();
+    await admin.query(
+      `update tenants set is_demo = true where id in (select tenant_id from memberships where user_id = $1)`,
+      [id],
+    );
+    expect((await policy(id)).owner_since).toBeNull();
+  });
+
+  it("inna rola niż owner (np. księgowa) → owner_since NULL", async () => {
+    const owner = await user();
+    const k = randomUUID();
+    await admin.query(`insert into users (id, email, full_name) values ($1, $2, 'K')`, [
+      k,
+      `${k}@x.pl`,
+    ]);
+    await admin.query(
+      `insert into memberships (tenant_id, user_id, role)
+       select tenant_id, $2, 'accountant' from memberships where user_id = $1`,
+      [owner, k],
+    );
+    expect((await policy(k)).owner_since).toBeNull();
+  });
+
+  it("włączone 2FA i liczba kodów widoczne w polityce", async () => {
+    const id = await user();
+    await enable(id);
+    expect(await policy(id)).toMatchObject({ enabled: true, recovery_codes_left: 10 });
+  });
+});

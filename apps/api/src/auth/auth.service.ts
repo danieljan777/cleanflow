@@ -15,7 +15,8 @@ import { DatabaseService } from "../infra/database.service.js";
 import { MailService } from "../mail/mail.service.js";
 import { fill, mailMessages } from "../mail/messages.js";
 import { ApiError, TooManyAttemptsError } from "./errors.js";
-import { MfaService, type MfaStatus } from "./mfa.service.js";
+import { MfaChallengeStore } from "./mfa.challenge.js";
+import { MFA_LOGIN_LIMIT, MfaService, type MfaStatus } from "./mfa.service.js";
 import { PasswordService } from "./password.service.js";
 import { RateLimiter } from "./rate-limiter.js";
 import { SessionStore } from "./session.store.js";
@@ -39,6 +40,9 @@ export const WEB_PATHS = {
   resetPassword: "/reset-password",
   forgotPassword: "/forgot-password",
 } as const;
+
+export type LoginResult =
+  { kind: "session"; token: string; view: SessionView } | { kind: "mfa"; challenge: string };
 
 export interface TenantSummary {
   id: string;
@@ -70,6 +74,7 @@ export class AuthService {
     private readonly limiter: RateLimiter,
     private readonly mail: MailService,
     private readonly mfa: MfaService,
+    private readonly challenges: MfaChallengeStore,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -119,7 +124,11 @@ export class AuthService {
     return { token, view: await this.view(ids.user_id, ids.tenant_id) };
   }
 
-  async login(input: LoginInput, ip: string): Promise<{ token: string; view: SessionView }> {
+  /**
+   * Logowanie hasłem. Bez 2FA → sesja. Z 2FA → tylko wyzwanie (token do ciasteczka cf_mfa);
+   * sesja powstanie dopiero w `completeMfaLogin` po poprawnym kodzie.
+   */
+  async login(input: LoginInput, ip: string): Promise<LoginResult> {
     const perEmail = `login:email:${emailKey(input.email)}:ip:${ip}`;
     // Limit PRZED Argon2 – zablokowany atakujący nie zużywa też CPU serwera.
     await this.enforce(
@@ -142,9 +151,33 @@ export class AuthService {
     const first = tenants[0];
     if (!first) throw new ApiError(HttpStatus.FORBIDDEN, "auth.no_active_membership");
 
+    if ((await this.mfa.status(found.user_id)).enabled) {
+      const challenge = await this.challenges.create({ userId: found.user_id, tenantId: first.id });
+      return { kind: "mfa", challenge };
+    }
+
     // Zawsze NOWY token – ewentualny token podrzucony wcześniej ofierze jest bezużyteczny.
     const { token } = await this.sessions.create(found.user_id, first.id);
-    return { token, view: await this.view(found.user_id, first.id, tenants) };
+    return { kind: "session", token, view: await this.view(found.user_id, first.id, tenants) };
+  }
+
+  /**
+   * Drugi etap logowania: kod z aplikacji albo kod zapasowy. Limity: 5 prób na wyzwanie
+   * (potem trzeba podać hasło od nowa) i MFA_LOGIN_LIMIT na osobę.
+   */
+  async completeMfaLogin(
+    challengeToken: string,
+    code: string,
+  ): Promise<{ token: string; view: SessionView }> {
+    const challenge = await this.challenges.attempt(challengeToken);
+    if (!challenge) throw new ApiError(HttpStatus.UNAUTHORIZED, "auth.mfa_challenge_expired");
+    await this.mfa.verify(challenge.userId, code, MFA_LOGIN_LIMIT);
+    // Jedno wyzwanie = najwyżej jedna sesja (równoległe poprawne kody nie dadzą dwóch).
+    if (!(await this.challenges.consume(challengeToken))) {
+      throw new ApiError(HttpStatus.UNAUTHORIZED, "auth.mfa_challenge_expired");
+    }
+    const { token } = await this.sessions.create(challenge.userId, challenge.tenantId);
+    return { token, view: await this.view(challenge.userId, challenge.tenantId) };
   }
 
   async switchTenant(token: string, userId: string, tenantId: string): Promise<SessionView> {
