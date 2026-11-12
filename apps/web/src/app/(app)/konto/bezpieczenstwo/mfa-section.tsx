@@ -14,6 +14,7 @@ import {
 import { MfaSetupWizard } from "@/components/mfa-setup-wizard";
 import { RecoveryCodes } from "@/components/recovery-codes";
 import { apiPost } from "@/lib/api-client";
+import { LOW_RECOVERY_CODES } from "@/lib/mfa-reminder";
 import {
   apiErrorsToForm,
   type FormErrors,
@@ -22,8 +23,6 @@ import {
   validate,
   wrongPasswordAsField,
 } from "@/lib/form";
-
-const LOW_CODES = 3;
 
 interface Props {
   email: string;
@@ -82,7 +81,7 @@ export function MfaSection({ email, enabled, required, recoveryCodesLeft }: Prop
         <div className="flex flex-col gap-3 print:hidden">
           <p data-testid="mfa-codes-left">
             {t("codesLeft", { count: recoveryCodesLeft })}
-            {recoveryCodesLeft <= LOW_CODES ? (
+            {recoveryCodesLeft <= LOW_RECOVERY_CODES ? (
               <strong className="block text-warn">{t("codesLow")}</strong>
             ) : null}
           </p>

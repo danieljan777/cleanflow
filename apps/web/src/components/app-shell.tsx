@@ -16,8 +16,11 @@ export function AppShell({
   user,
   tenant,
   tenants,
+  banner,
 }: {
   children: ReactNode;
+  /** Przypomnienie nad treścią (np. o 2FA) – renderowane po stronie serwera. */
+  banner?: ReactNode;
   user: { fullName: string };
   tenant: { id: string; name: string };
   tenants: { id: string; name: string }[];
@@ -97,6 +100,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-col">
         <SessionBar user={user} tenant={tenant} tenants={tenants} />
+        {banner}
         <main id="tresc" className="p-4 md:p-8">
           {children}
         </main>

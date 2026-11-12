@@ -228,5 +228,18 @@
       "confirmYes": "Tak, wyloguj wszędzie",
       "confirmNo": "Anuluj"
     }
+  },
+  "mfaReminder": {
+    "countdown": "Do {date} włącz weryfikację dwuetapową – {days, plural, one {został # dzień} few {zostały # dni} many {zostało # dni} other {zostało # dnia}}. Po tym terminie dostęp do konta zostanie ograniczony.",
+    "action": "Włącz teraz",
+    "label": "Przypomnienie o weryfikacji dwuetapowej",
+    "lowCodes": "{count, plural, one {Został Ci # kod zapasowy} few {Zostały Ci # kody zapasowe} many {Zostało Ci # kodów zapasowych} other {Zostało Ci # kodu zapasowego}} do logowania bez telefonu.",
+    "lowCodesAction": "Wygeneruj nowe"
+  },
+  "mfaBlocked": {
+    "title": "Włącz weryfikację dwuetapową",
+    "heading": "Aby kontynuować, włącz weryfikację dwuetapową",
+    "text": "Jako właściciel firmy {tenant} chronisz dane klientów i pracowników. Termin na włączenie weryfikacji dwuetapowej minął {date}. Zajmie to około 2 minut – potrzebujesz telefonu z aplikacją uwierzytelniającą (np. Google Authenticator, Microsoft Authenticator, Aegis).",
+    "logout": "Wyloguj"
   }
 }

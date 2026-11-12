@@ -30,3 +30,15 @@ const dateOnly = new Intl.DateTimeFormat("pl-PL", {
 
 export const formatDateTime = (d: Date | string) => dateTime.format(new Date(d));
 export const formatDate = (d: Date | string) => dateOnly.format(new Date(d));
+
+/**
+ * Data bez dnia tygodnia („21 listopada 2026”) – do wstawiania w zdania („do …”, „minął …”).
+ * Nazwa dnia tygodnia z Intl jest w mianowniku („sobota”), co w zdaniu brzmi źle.
+ */
+const dateInSentence = new Intl.DateTimeFormat("pl-PL", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+export const formatDateInSentence = (d: Date | string) => dateInSentence.format(new Date(d));

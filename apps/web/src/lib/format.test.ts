@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatMoney } from "./format";
+import { formatDate, formatDateInSentence, formatDateTime, formatMoney } from "./format";
 
 /** Intl używa twardych spacji (U+00A0, U+202F) – w testach zamieniamy je na zwykłe. */
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
@@ -33,5 +33,12 @@ describe("czas – zawsze strefa Europe/Warsaw, niezależnie od strefy serwera",
 
   it("północ UTC to już następny dzień w Polsce (data bez godziny)", () => {
     expect(formatDate("2026-12-31T23:30:00Z")).toBe("piątek, 1 stycznia 2027");
+  });
+});
+
+describe("formatDateInSentence (data w zdaniu)", () => {
+  it("bez dnia tygodnia, miesiąc w dopełniaczu, strefa Europe/Warsaw", () => {
+    expect(formatDateInSentence("2026-11-21T10:00:00Z")).toBe("21 listopada 2026");
+    expect(formatDateInSentence("2026-12-31T23:30:00Z")).toBe("1 stycznia 2027");
   });
 });

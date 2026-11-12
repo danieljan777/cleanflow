@@ -191,3 +191,11 @@ export async function expireMfaSetup(userId: string) {
   const { valkey, state } = env();
   await valkey.del(`${state.valkeyPrefix}mfa_setup:${userId}`);
 }
+
+/** Właściciel „od N dni” – przesuwa datę członkostwa (termin 2FA = data + 14 dni). */
+export async function setOwnerSince(userId: string, daysAgo: number) {
+  await env().admin.query(
+    "update memberships set created_at = now() - make_interval(days => $2) where user_id = $1",
+    [userId, daysAgo],
+  );
+}
