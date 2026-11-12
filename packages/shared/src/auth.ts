@@ -20,6 +20,8 @@ const charCount = (s: string) => Array.from(graphemes.segment(s)).length;
 const email = z
   .string({ error: "email_required" })
   .trim()
+  // Puste pole (formularz wysyła "") to brak adresu, nie „zły adres” – inny komunikat.
+  .min(1, { error: "email_required", abort: true })
   .toLowerCase()
   .max(254, { error: "email_too_long" })
   .pipe(z.email({ error: "email_invalid" }));
@@ -33,6 +35,7 @@ const name = (prefix: string) =>
 
 const newPassword = z
   .string({ error: "password_required" })
+  .min(1, { error: "password_required", abort: true })
   .refine((p) => charCount(p) >= PASSWORD_MIN_LENGTH, { error: "password_too_short" })
   .refine((p) => charCount(p) <= PASSWORD_MAX_LENGTH, { error: "password_too_long" });
 
@@ -44,12 +47,23 @@ const nip = z
   .transform((v) => (v ? normalizeNip(v) : undefined))
   .refine((v) => v === undefined || isValidNip(v), { error: "nip_invalid" });
 
+/**
+ * Aktualne wersje dokumentów prawnych. Zmiana treści = nowa wersja (data + przyrostek).
+ * Wersję zapisuje SERWER przy rejestracji – przeglądarka tylko potwierdza akceptację.
+ */
+export const LEGAL_DOCUMENTS = {
+  terms: { version: "2026-11-12-robocza" },
+  privacy: { version: "2026-11-12-robocza" },
+} as const;
+
 export const registerSchema = z.object({
   companyName: name("company_name"),
   nip,
   fullName: name("full_name"),
   email,
   password: newPassword,
+  /** Akceptacja regulaminu i polityki prywatności – wymagana (RODO: rozliczalność). */
+  acceptTerms: z.literal(true, { error: "terms_required" }),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 

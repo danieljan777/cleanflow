@@ -2,6 +2,7 @@ export { isValidNip, normalizeNip } from "./nip.js";
 export {
   changePasswordSchema,
   fieldErrors,
+  LEGAL_DOCUMENTS,
   forgotPasswordSchema,
   loginSchema,
   mfaCodeSchema,

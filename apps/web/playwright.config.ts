@@ -1,15 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
+import { API_PORT, API_URL, WEB_PORT, WEB_URL } from "./e2e/config.ts";
 
 /**
  * Testy w prawdziwej przeglądarce na WYDANIU produkcyjnym (next build + next start) –
  * tak, jak zobaczy je użytkownik (CSP bez 'unsafe-eval', statyczne zasoby, fonty).
+ * API startuje na JEDNORAZOWEJ bazie (e2e/start-api.ts), sprzątanej po zakończeniu.
  * Osobne porty (API 3101, aplikacja 3100) – nie kolidują z `pnpm dev`.
  * Lokalnie: zainstalowany Chrome (bez pobierania przeglądarek); w CI – przeglądarka Playwright.
  */
-const WEB_PORT = 3100;
-const API_PORT = 3101;
-const BASE_URL = `http://127.0.0.1:${String(WEB_PORT)}`;
-
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -17,7 +15,7 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: BASE_URL,
+    baseURL: WEB_URL,
     locale: "pl-PL",
     timezoneId: "Europe/Warsaw",
     trace: "retain-on-failure",
@@ -30,17 +28,18 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `pnpm --filter @cleanflow/api build && node apps/api/dist/main.js`,
+      command: `pnpm --filter @cleanflow/api build && node apps/web/e2e/start-api.ts`,
       cwd: "../..",
-      url: `http://127.0.0.1:${String(API_PORT)}/health`,
-      env: { API_PORT: String(API_PORT), WEB_ORIGINS: BASE_URL },
+      url: `${API_URL}/health`,
+      env: { API_PORT: String(API_PORT) },
       reuseExistingServer: false,
       timeout: 120_000,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 15_000 },
     },
     {
       command: `next build && next start --hostname 127.0.0.1 --port ${String(WEB_PORT)}`,
-      url: BASE_URL,
-      env: { API_URL: `http://127.0.0.1:${String(API_PORT)}`, NEXT_TELEMETRY_DISABLED: "1" },
+      url: `${WEB_URL}/logowanie`,
+      env: { API_URL, NEXT_TELEMETRY_DISABLED: "1" },
       reuseExistingServer: false,
       timeout: 180_000,
     },

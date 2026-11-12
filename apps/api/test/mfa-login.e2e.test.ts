@@ -71,6 +71,7 @@ const totp = (secret: string, windows = 0) =>
 async function register(local: string) {
   const res = await post("/auth/register", {
     companyName: `Firma ${local}`,
+    acceptTerms: true,
     fullName: "Ola Nowak",
     email: addr(local),
     password: PASSWORD,

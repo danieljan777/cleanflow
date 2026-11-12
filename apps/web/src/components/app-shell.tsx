@@ -5,12 +5,23 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
 import { NAV_ITEMS } from "./nav-items";
+import { SessionBar } from "./session-bar";
 
 /**
  * Układ aplikacji z prototypu: menu boczne (na telefonie wysuwane przyciskiem), pasek górny,
  * treść. Link „Przejdź do treści” dla osób korzystających z klawiatury i czytników ekranu.
  */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({
+  children,
+  user,
+  tenant,
+  tenants,
+}: {
+  children: ReactNode;
+  user: { fullName: string };
+  tenant: { id: string; name: string };
+  tenants: { id: string; name: string }[];
+}) {
   const t = useTranslations();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -84,9 +95,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </ul>
       </nav>
 
-      <main id="tresc" className="p-4 md:p-8">
-        {children}
-      </main>
+      <div className="flex min-w-0 flex-col">
+        <SessionBar user={user} tenant={tenant} tenants={tenants} />
+        <main id="tresc" className="p-4 md:p-8">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

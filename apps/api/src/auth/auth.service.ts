@@ -1,12 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import { withTenant } from "@cleanflow/db";
-import type {
-  ChangePasswordInput,
-  ForgotPasswordInput,
-  LoginInput,
-  RegisterInput,
-  ResetPasswordInput,
+import {
+  type ChangePasswordInput,
+  type ForgotPasswordInput,
+  LEGAL_DOCUMENTS,
+  type LoginInput,
+  type RegisterInput,
+  type ResetPasswordInput,
 } from "@cleanflow/shared";
 import { sql } from "drizzle-orm";
 import pg from "pg";
@@ -37,8 +38,8 @@ export const RESET_TOKEN_TTL_MIN = 30;
 
 /** Ścieżki frontendu w linkach e-mail (stałe niezależnie od języka interfejsu). */
 export const WEB_PATHS = {
-  resetPassword: "/reset-password",
-  forgotPassword: "/forgot-password",
+  resetPassword: "/ustaw-haslo",
+  forgotPassword: "/nie-pamietam-hasla",
 } as const;
 
 export type LoginResult =
@@ -99,7 +100,8 @@ export class AuthService {
     if (!ids) throw new Error("uuidv7() nie zwróciło identyfikatorów");
 
     try {
-      await this.db.pool.query("select auth.register($1, $2, $3, $4, $5, $6, $7)", [
+      // Wersje regulaminu i polityki prywatności ustala serwer – zapis atomowo z kontem.
+      await this.db.pool.query("select auth.register($1, $2, $3, $4, $5, $6, $7, $8, $9)", [
         ids.tenant_id,
         input.companyName,
         input.nip ?? null,
@@ -107,6 +109,8 @@ export class AuthService {
         input.email,
         input.fullName,
         passwordHash,
+        LEGAL_DOCUMENTS.terms.version,
+        LEGAL_DOCUMENTS.privacy.version,
       ]);
     } catch (e) {
       if (e instanceof pg.DatabaseError && e.code === "23505") {

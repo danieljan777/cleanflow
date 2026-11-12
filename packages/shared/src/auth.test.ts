@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   changePasswordSchema,
   fieldErrors,
+  LEGAL_DOCUMENTS,
   forgotPasswordSchema,
   loginSchema,
   mfaCodeSchema,
@@ -18,6 +19,7 @@ const valid = {
   fullName: "Anna Wiśniewska",
   email: "anna@example.pl",
   password: "dlugie-haslo-123",
+  acceptTerms: true,
 };
 
 function errorsOf(schema: typeof registerSchema | typeof loginSchema, input: unknown) {
@@ -83,11 +85,37 @@ describe("registerSchema", () => {
       fullName: "full_name_required",
       email: "email_required",
       password: "password_required",
+      acceptTerms: "terms_required",
     });
     expect(errorsOf(registerSchema, { ...valid, companyName: "   ", email: "bez-malpy" })).toEqual({
       companyName: "company_name_required",
       email: "email_invalid",
     });
+  });
+
+  it('puste pola z formularza ("" / spacje) → „wymagane”, nie „nieprawidłowe”', () => {
+    expect(errorsOf(registerSchema, { ...valid, email: "   ", password: "" })).toEqual({
+      email: "email_required",
+      password: "password_required",
+    });
+    expect(errorsOf(loginSchema, { email: "", password: "" })).toEqual({
+      email: "email_required",
+      password: "password_required",
+    });
+  });
+
+  it.each([false, "true", undefined])("zgoda musi być dokładnie true (podano %j)", (v) => {
+    expect(errorsOf(registerSchema, { ...valid, acceptTerms: v })).toEqual({
+      acceptTerms: "terms_required",
+    });
+  });
+});
+
+describe("LEGAL_DOCUMENTS", () => {
+  it("wersje w formacie akceptowanym przez bazę (RRRR-MM-DD + przyrostek)", () => {
+    for (const d of Object.values(LEGAL_DOCUMENTS)) {
+      expect(d.version).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}[a-z0-9.-]*$/);
+    }
   });
 });
 

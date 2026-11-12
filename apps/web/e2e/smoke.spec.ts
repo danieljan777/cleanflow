@@ -1,10 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { createAccount, loginViaApi } from "./support.ts";
 
 /**
  * Szkielet aplikacji (krok 8a): ładowanie po polsku, nagłówki bezpieczeństwa, brak żądań
  * do obcych domen i naruszeń CSP, przekazywanie /api, menu na telefonie, dostępność.
+ * Od 8b pulpit wymaga logowania – każdy test strony zaczyna od świeżego, zalogowanego konta.
  */
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith("[bez sesji]")) return;
+  await loginViaApi(page, await createAccount("smoke", { fullName: "Ola Nowak" }));
+});
 
 /** Zbiera błędy konsoli (w tym naruszenia CSP), błędy JS i żądania do obcych domen. */
 function watch(page: Page) {
@@ -30,7 +36,7 @@ test.describe("pulpit", () => {
     expect(res?.status()).toBe(200);
     await expect(page.locator("html")).toHaveAttribute("lang", "pl");
     await expect(page).toHaveTitle("Pulpit · CleanFlow");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Witaj w CleanFlow");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dzień dobry, Ola Nowak!");
     await expect(page.getByTestId("api-status")).toHaveAttribute("data-up", "true");
     await expect(page.getByText(/^Dziś jest .+ 20\d\d\.$/)).toBeVisible();
     await page.waitForLoadState("networkidle");
@@ -51,11 +57,11 @@ test.describe("pulpit", () => {
 });
 
 test.describe("nagłówki bezpieczeństwa", () => {
-  test("CSP z jednorazowym nonce, bez 'unsafe-*', zakaz osadzania; pozostałe nagłówki", async ({
+  test("[bez sesji] CSP z jednorazowym nonce, bez 'unsafe-*', zakaz osadzania; pozostałe nagłówki", async ({
     request,
   }) => {
-    const a = await request.get("/");
-    const b = await request.get("/");
+    const a = await request.get("/logowanie");
+    const b = await request.get("/logowanie");
     const csp = a.headers()["content-security-policy"] ?? "";
     expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
     expect(csp).toContain("frame-ancestors 'none'");
@@ -72,26 +78,27 @@ test.describe("nagłówki bezpieczeństwa", () => {
     expect(h["x-powered-by"]).toBeUndefined();
   });
 
-  test("skrypty strony mają nonce z nagłówka CSP", async ({ page }) => {
-    const res = await page.goto("/");
-    const nonce = /'nonce-([^']+)'/.exec(res?.headers()["content-security-policy"] ?? "")?.[1];
+  test("każdy <script> w HTML z serwera ma nonce z nagłówka CSP", async ({ page }) => {
+    // Fragmenty JS doładowywane później dodaje już zaufany skrypt – na to pozwala 'strict-dynamic'
+    // (brak naruszeń CSP sprawdza test pulpitu). Tu pilnujemy tego, co wysyła serwer.
+    const res = await page.request.get("/");
+    expect(res.status()).toBe(200);
+    const nonce = /'nonce-([^']+)'/.exec(res.headers()["content-security-policy"] ?? "")?.[1];
     expect(nonce).toBeTruthy();
-    const scripts = await page
-      .locator("script")
-      .evaluateAll((els) => els.map((e) => (e as HTMLScriptElement).nonce));
-    expect(scripts.length).toBeGreaterThan(0);
-    for (const n of scripts) expect(n).toBe(nonce);
+    const tags = (await res.text()).match(/<script\b[^>]*>/g) ?? [];
+    expect(tags.length).toBeGreaterThan(0);
+    for (const tag of tags) expect(tag).toContain(`nonce="${nonce ?? ""}"`);
   });
 });
 
 test.describe("przekazywanie /api do API", () => {
-  test("GET /api/health → 200 z API", async ({ request }) => {
+  test("[bez sesji] GET /api/health → 200 z API", async ({ request }) => {
     const res = await request.get("/api/health");
     expect(res.status()).toBe(200);
     expect(await res.json()).toEqual({ status: "ok", db: "up", queue: "up" });
   });
 
-  test("ochrona CSRF z API działa przez przekazanie (POST z obcym Origin → 403)", async ({
+  test("[bez sesji] ochrona CSRF z API działa przez przekazanie (POST z obcym Origin → 403)", async ({
     request,
   }) => {
     const res = await request.post("/api/auth/login", {

@@ -4,6 +4,7 @@ import type { Server } from "node:http";
 import { Controller, Get, type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { createTestDatabase, type TestDatabase } from "@cleanflow/db/testing";
+import { LEGAL_DOCUMENTS } from "@cleanflow/shared";
 import pg from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -72,6 +73,7 @@ const tokenOf = (cookie: string) => cookie.slice(cookie.indexOf("=") + 1);
 
 const registration = (email: string, extra: object = {}) => ({
   companyName: `Firma ${email}`,
+  acceptTerms: true,
   fullName: "Jan Kowalski",
   email,
   password: PASSWORD,
@@ -132,6 +134,28 @@ describe("POST /auth/register", () => {
     const m = await me(cookieOf(res));
     expect(m.status).toBe(200);
     expect(m.body).toEqual(res.body);
+  });
+
+  it("bez akceptacji regulaminu → 400; z akceptacją → w bazie aktualne wersje obu dokumentów", async () => {
+    const without = await post("/auth/register", {
+      ...registration("zgoda@x.pl"),
+      acceptTerms: false,
+    });
+    expect(without.status).toBe(400);
+    expect(without.body).toEqual({
+      code: "validation.failed",
+      fields: { acceptTerms: "terms_required" },
+    });
+
+    const { body } = await registerUser("zgoda@x.pl");
+    const { rows } = await admin.query<{ document: string; version: string }>(
+      "select document, version from auth.terms_acceptances where user_id = $1 order by document",
+      [body.user.id],
+    );
+    expect(rows).toEqual([
+      { document: "privacy", version: LEGAL_DOCUMENTS.privacy.version },
+      { document: "terms", version: LEGAL_DOCUMENTS.terms.version },
+    ]);
   });
 
   it("błędne dane → 400 z kodami pól (bez polskich zdań)", async () => {

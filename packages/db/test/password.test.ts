@@ -19,12 +19,10 @@ const newToken = () => {
 async function user(email: string): Promise<string> {
   const tenantId = randomUUID();
   const userId = randomUUID();
-  await app.query("select auth.register($1, 'Firma', null, $2, $3, 'Ola Nowak', $4)", [
-    tenantId,
-    userId,
-    email,
-    HASH_OLD,
-  ]);
+  await app.query(
+    "select auth.register($1, 'Firma', null, $2, $3, 'Ola Nowak', $4, '2026-11-12-test', '2026-11-12-test')",
+    [tenantId, userId, email, HASH_OLD],
+  );
   return userId;
 }
 

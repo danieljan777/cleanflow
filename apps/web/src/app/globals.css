@@ -14,6 +14,7 @@
   --color-accent-ink: #ffffff;
   --color-accent-soft: #e3f0ed;
   --color-warn: #9a4a05;
+  --color-warn-soft: #fdf3ea;
   --color-ok: #2c6e2f;
   --radius-card: 8px;
   --font-sans: var(--font-atkinson), "Segoe UI", Roboto, sans-serif;

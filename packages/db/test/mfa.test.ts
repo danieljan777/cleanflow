@@ -15,12 +15,10 @@ const codes = (n = 10) => Array.from({ length: n }, () => randomBytes(32));
 
 async function user(): Promise<string> {
   const id = randomUUID();
-  await app.query("select auth.register($1, 'Firma', null, $2, $3, 'Ola', $4)", [
-    randomUUID(),
-    id,
-    `${id}@x.pl`,
-    HASH,
-  ]);
+  await app.query(
+    "select auth.register($1, 'Firma', null, $2, $3, 'Ola', $4, '2026-11-12-test', '2026-11-12-test')",
+    [randomUUID(), id, `${id}@x.pl`, HASH],
+  );
   return id;
 }
 

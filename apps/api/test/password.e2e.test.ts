@@ -53,6 +53,7 @@ function cookieOf(res: request.Response): string {
 async function register(email: string) {
   const res = await post("/auth/register", {
     companyName: `Firma ${email}`,
+    acceptTerms: true,
     fullName: "Ola Nowak",
     email,
     password: OLD,
@@ -123,7 +124,7 @@ describe("POST /auth/password/forgot", () => {
     await forgot(email);
     const [mail] = await waitForMails(email);
     const { url, token } = await tokenFromMail(mail?.ID ?? "");
-    expect(url).toBe(`${config.WEB_APP_URL}/reset-password#token=${token}`);
+    expect(url).toBe(`${config.WEB_APP_URL}/ustaw-haslo#token=${token}`);
     expect(await mailText(mail?.ID ?? "")).toContain(`${String(RESET_TOKEN_TTL_MIN)} minut`);
 
     const { rows } = await admin.query<{ token_hash: Buffer }>(
@@ -263,7 +264,7 @@ describe("POST /auth/password/change", () => {
 
     const [mail] = await waitForMails(email);
     expect(mail?.Subject).toBe(pl.passwordChanged.subject);
-    expect(await mailText(mail?.ID ?? "")).toContain(`${config.WEB_APP_URL}/forgot-password`);
+    expect(await mailText(mail?.ID ?? "")).toContain(`${config.WEB_APP_URL}/nie-pamietam-hasla`);
   });
 
   it("bez sesji → 401", async () => {

@@ -40,6 +40,7 @@ const me = (cookie: string) => http().get("/auth/me").set("Cookie", cookie);
 async function register(local: string) {
   const res = await post("/auth/register", {
     companyName: `Firma ${local}`,
+    acceptTerms: true,
     fullName: "Ola Nowak",
     email: addr(local),
     password: PASSWORD,

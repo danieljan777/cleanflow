@@ -28,12 +28,12 @@
   },
   "dashboard": {
     "title": "Pulpit",
-    "welcome": "Witaj w CleanFlow",
-    "intro": "To szkielet aplikacji. Kolejne ekrany – logowanie, kalendarz, zlecenia i faktury – pojawią się w następnych krokach.",
+    "intro": "To pierwsza wersja aplikacji. Kolejne ekrany – kalendarz, zlecenia i faktury – pojawią się w następnych krokach.",
     "serverStatus": "Połączenie z serwerem",
     "serverOk": "działa",
     "serverDown": "brak połączenia",
-    "today": "Dziś jest {date}."
+    "today": "Dziś jest {date}.",
+    "hello": "Dzień dobry, {name}!"
   },
   "errors": {
     "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę.",
@@ -60,7 +60,8 @@
     },
     "validation": {
       "failed": "Popraw zaznaczone pola."
-    }
+    },
+    "tooManyRetryIn": "Zbyt wiele prób. Spróbuj ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}."
   },
   "fieldErrors": {
     "company_name_required": "Podaj nazwę firmy.",
@@ -78,6 +79,92 @@
     "reset_token_invalid": "Link do ustawienia hasła jest nieprawidłowy.",
     "tenant_id_invalid": "Nieprawidłowa firma.",
     "mfa_code_required": "Wpisz kod.",
-    "mfa_code_invalid": "Kod ma 6 cyfr (z aplikacji) albo 10 znaków (kod zapasowy)."
+    "mfa_code_invalid": "Kod ma 6 cyfr (z aplikacji) albo 10 znaków (kod zapasowy).",
+    "terms_required": "Aby założyć konto, zaakceptuj regulamin i politykę prywatności."
+  },
+  "form": {
+    "showPassword": "Pokaż hasło",
+    "hidePassword": "Ukryj hasło",
+    "sending": "Wysyłanie…",
+    "required": "wymagane",
+    "optional": "opcjonalnie",
+    "passwordCounter": "{count, plural, one {# znak} few {# znaki} many {# znaków} other {# znaku}} z co najmniej {min}."
+  },
+  "auth": {
+    "login": {
+      "title": "Logowanie",
+      "heading": "Zaloguj się do CleanFlow",
+      "email": "E-mail",
+      "password": "Hasło",
+      "submit": "Zaloguj się",
+      "forgot": "Nie pamiętasz hasła?",
+      "noAccount": "Nie masz konta?",
+      "register": "Zarejestruj firmę",
+      "passwordChanged": "Hasło zostało zmienione, a wszystkie urządzenia wylogowane. Zaloguj się nowym hasłem.",
+      "sessionExpired": "Zaloguj się, aby kontynuować."
+    },
+    "mfa": {
+      "heading": "Weryfikacja dwuetapowa",
+      "intro": "Wpisz 6-cyfrowy kod z aplikacji uwierzytelniającej. Jeśli nie masz telefonu, użyj jednego z kodów zapasowych.",
+      "code": "Kod",
+      "submit": "Potwierdź",
+      "back": "Zaloguj się innym kontem"
+    },
+    "register": {
+      "title": "Rejestracja",
+      "heading": "Załóż konto firmy",
+      "intro": "Zacznij za darmo. Konto właściciela utworzysz w minutę.",
+      "companyName": "Nazwa firmy",
+      "nip": "NIP",
+      "nipHint": "Możesz podać później. Myślniki i prefiks PL są w porządku.",
+      "fullName": "Imię i nazwisko",
+      "email": "E-mail",
+      "password": "Hasło",
+      "passwordHint": "Co najmniej 12 znaków. Najlepiej kilka słów, które łatwo zapamiętasz.",
+      "acceptTerms": "Akceptuję <terms>regulamin</terms> i <privacy>politykę prywatności</privacy>.",
+      "submit": "Załóż konto",
+      "haveAccount": "Masz już konto?",
+      "login": "Zaloguj się"
+    },
+    "forgot": {
+      "title": "Nie pamiętam hasła",
+      "heading": "Ustaw nowe hasło",
+      "intro": "Podaj adres e-mail konta. Wyślemy link do ustawienia nowego hasła (ważny 30 minut).",
+      "email": "E-mail",
+      "submit": "Wyślij link",
+      "sent": "Jeśli konto z tym adresem istnieje, wysłaliśmy na nie link. Sprawdź skrzynkę (także folder spam).",
+      "back": "Wróć do logowania"
+    },
+    "reset": {
+      "title": "Ustaw nowe hasło",
+      "heading": "Ustaw nowe hasło",
+      "password": "Nowe hasło",
+      "submit": "Zapisz nowe hasło",
+      "noToken": "Ten link jest niepełny. Otwórz link z wiadomości e-mail jeszcze raz albo poproś o nowy.",
+      "requestNew": "Poproś o nowy link"
+    }
+  },
+  "session": {
+    "tenant": "Firma",
+    "switchTenant": "Zmień firmę",
+    "logout": "Wyloguj",
+    "account": "Konto"
+  },
+  "appError": {
+    "title": "Nie udało się wczytać strony",
+    "text": "Spróbuj ponownie za chwilę.",
+    "retry": "Spróbuj ponownie"
+  },
+  "legal": {
+    "draft": "Wersja robocza {version} – ostateczną treść przygotuje prawnik.",
+    "terms": {
+      "title": "Regulamin",
+      "body": "Tu znajdzie się regulamin świadczenia usług CleanFlow: zasady korzystania z aplikacji, płatności, odpowiedzialność, reklamacje i rozwiązanie umowy."
+    },
+    "privacy": {
+      "title": "Polityka prywatności",
+      "body": "Tu znajdzie się polityka prywatności: kto jest administratorem danych, jakie dane przetwarzamy i w jakim celu, komu je powierzamy (podmioty przetwarzające w UE), jak długo je przechowujemy oraz jakie prawa Ci przysługują."
+    },
+    "back": "Wróć"
   }
 }

@@ -23,10 +23,14 @@ interface Registration {
   tenantName?: string;
   hash?: string;
   nip?: string | null;
+  termsVersion?: string | null;
+  privacyVersion?: string | null;
 }
 
+const TERMS = "2026-11-12-robocza";
+
 function register(r: Registration, pool: pg.Pool = app) {
-  return pool.query("select auth.register($1, $2, $3, $4, $5, $6, $7)", [
+  return pool.query("select auth.register($1, $2, $3, $4, $5, $6, $7, $8, $9)", [
     r.tenantId,
     r.tenantName ?? "Firma testowa",
     r.nip ?? null,
@@ -34,6 +38,8 @@ function register(r: Registration, pool: pg.Pool = app) {
     r.email,
     "Jan Testowy",
     r.hash ?? HASH,
+    r.termsVersion === undefined ? TERMS : r.termsVersion,
+    r.privacyVersion === undefined ? TERMS : r.privacyVersion,
   ]);
 }
 
@@ -133,6 +139,50 @@ describe("auth.register", () => {
   });
 });
 
+describe("zgody przy rejestracji (auth.terms_acceptances)", () => {
+  it("rejestracja zapisuje akceptację regulaminu i polityki prywatności z wersją i czasem", async () => {
+    const r = fresh("zgody@x.pl");
+    await register({ ...r, termsVersion: "2026-11-12-r1", privacyVersion: "2026-11-12-p1" });
+    const { rows } = await admin.query<{ document: string; version: string; recent: boolean }>(
+      `select document, version, accepted_at > now() - interval '1 minute' as recent
+       from auth.terms_acceptances where user_id = $1 order by document`,
+      [r.userId],
+    );
+    expect(rows).toEqual([
+      { document: "privacy", version: "2026-11-12-p1", recent: true },
+      { document: "terms", version: "2026-11-12-r1", recent: true },
+    ]);
+  });
+
+  it.each([
+    ["regulaminu", { termsVersion: null }],
+    ["polityki prywatności", { privacyVersion: null }],
+  ])("bez akceptacji %s → odrzucone, konto nie powstaje", async (_label, missing) => {
+    const r = fresh(`bez-zgody-${randomUUID().slice(0, 6)}@x.pl`);
+    await expectPgError(register({ ...r, ...missing }), "22023");
+    expect(await exists("users", r.userId)).toBe(false);
+    expect(await exists("tenants", r.tenantId)).toBe(false);
+  });
+
+  it("wersja w złym formacie → odrzucone (CHECK), konto nie powstaje", async () => {
+    const r = fresh("zla-wersja@x.pl");
+    await expectPgError(register({ ...r, termsVersion: "najnowsza" }), CHECK_VIOLATION);
+    expect(await exists("users", r.userId)).toBe(false);
+  });
+
+  it("app nie ma dostępu do tabeli zgód", async () => {
+    await expectPgError(app.query("select * from auth.terms_acceptances"), INSUFFICIENT_PRIVILEGE);
+  });
+
+  it("stara 7-argumentowa auth.register nie istnieje (nie da się pominąć zgód)", async () => {
+    const { rows } = await admin.query<{ n: number }>(
+      `select count(*)::int as n from pg_proc
+       where pronamespace = 'auth'::regnamespace and proname = 'register' and pronargs <> 9`,
+    );
+    expect(rows[0]?.n).toBe(0);
+  });
+});
+
 describe("auth.login_lookup", () => {
   it("zwraca skrót tylko dla podanego adresu, bez względu na wielkość liter", async () => {
     const r = fresh("login@x.pl");
@@ -183,7 +233,7 @@ describe("kto może wywołać funkcje auth", () => {
   const calls: [string, string][] = [
     [
       "auth.register",
-      "select auth.register(gen_random_uuid(), 'X', null, gen_random_uuid(), 'x@x.pl', 'X', 'x')",
+      "select auth.register(gen_random_uuid(), 'X', null, gen_random_uuid(), 'x@x.pl', 'X', 'x', '2026-11-12-test', '2026-11-12-test')",
     ],
     ["auth.login_lookup", "select * from auth.login_lookup('a@x.pl')"],
     ["auth.user_tenants", "select * from auth.user_tenants(gen_random_uuid())"],
