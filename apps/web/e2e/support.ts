@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { connectionFromEnv, loadRootEnv } from "@cleanflow/db";
-import { LEGAL_DOCUMENTS } from "@cleanflow/shared";
+import { DEMO_ACCOUNT, LEGAL_DOCUMENTS } from "@cleanflow/shared";
 import { hash } from "@node-rs/argon2";
 import { type APIRequestContext, type Page, request } from "@playwright/test";
 import { Redis } from "ioredis";
@@ -198,4 +198,27 @@ export async function setOwnerSince(userId: string, daysAgo: number) {
     "update memberships set created_at = now() - make_interval(days => $2) where user_id = $1",
     [userId, daysAgo],
   );
+}
+
+/**
+ * Zasiewa firmę demo pod DOKŁADNIE tym adresem, hasłem i identyfikatorami, które znają:
+ * przycisk „Wypróbuj konto demo” (`DEMO_ACCOUNT`) i `pnpm db:seed-demo` (te same stałe ID co
+ * w `apps/api/src/cli/seed-demo.ts`) – ta sama funkcja bazy. STAŁE (nie losowe) ID są ważne:
+ * testy Playwright biegną równolegle w kilku procesach (workers), więc losowe ID w każdym
+ * z nich próbowałoby wstawić drugi raz ten sam e-mail. Idempotentne (create/reset).
+ */
+const DEMO_TENANT_ID = "de000000-0000-0000-0000-000000000001";
+const DEMO_USER_ID = "de000000-0000-0000-0000-000000000002";
+export async function ensureDemoAccount(): Promise<{ tenantId: string; userId: string }> {
+  await env().admin.query("select auth.admin_seed_demo_tenant($1, $2, $3, $4, $5, $6, $7, $8)", [
+    DEMO_TENANT_ID,
+    "Demo CleanFlow",
+    DEMO_USER_ID,
+    DEMO_ACCOUNT.email,
+    "Zespół CleanFlow",
+    await hash(DEMO_ACCOUNT.password, ARGON2),
+    LEGAL_DOCUMENTS.terms.version,
+    LEGAL_DOCUMENTS.privacy.version,
+  ]);
+  return { tenantId: DEMO_TENANT_ID, userId: DEMO_USER_ID };
 }

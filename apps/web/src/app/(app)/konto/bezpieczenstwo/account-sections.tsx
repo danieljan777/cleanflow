@@ -7,6 +7,7 @@ import { type SubmitEvent, useRef, useState } from "react";
 import { FormAlert, PasswordField, SubmitButton, useFocusFirstError } from "@/components/form";
 import { apiPost } from "@/lib/api-client";
 import {
+  apiErrorsToForm,
   type FormErrors,
   NO_ERRORS,
   useErrorMessages,
@@ -91,15 +92,26 @@ export function PasswordSection() {
 /** Wylogowanie ze wszystkich urządzeń – z potwierdzeniem, bo dotyczy też tej przeglądarki. */
 export function SessionsSection() {
   const t = useTranslations("security.sessions");
+  const msg = useErrorMessages();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
+  const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
 
   async function logoutAll() {
     setPending(true);
-    await apiPost("/auth/logout-all");
-    router.replace("/logowanie");
-    router.refresh();
+    try {
+      const res = await apiPost("/auth/logout-all");
+      if (!res.ok) {
+        setErrors(apiErrorsToForm(res, msg));
+        setConfirming(false);
+        return;
+      }
+      router.replace("/logowanie");
+      router.refresh();
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -108,6 +120,7 @@ export function SessionsSection() {
         {t("heading")}
       </h2>
       <p className="text-ink-muted">{t("intro")}</p>
+      <FormAlert>{errors.general}</FormAlert>
       {confirming ? (
         <div role="group" aria-label={t("confirm")} className="flex flex-col gap-3">
           <p className="font-bold">{t("confirm")}</p>
@@ -138,6 +151,7 @@ export function SessionsSection() {
         <button
           type="button"
           onClick={() => {
+            setErrors(NO_ERRORS);
             setConfirming(true);
           }}
           className="self-start rounded-card border border-line px-4 py-2"

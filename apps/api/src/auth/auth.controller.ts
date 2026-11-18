@@ -21,6 +21,7 @@ import type { Response } from "express";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import type { AuthedRequest } from "./auth.guard.js";
 import { AuthService, type SessionView } from "./auth.service.js";
+import { DatabaseService } from "../infra/database.service.js";
 import { AllowWithoutMfa } from "./allow-without-mfa.decorator.js";
 import {
   clearOptions,
@@ -29,6 +30,7 @@ import {
   sessionCookieName,
   sessionCookieOptions,
 } from "./cookies.js";
+import { assertNotDemoTenant } from "./demo-lock.js";
 import { authOf, parse, withRetryAfter } from "./http.js";
 import { Public } from "./public.decorator.js";
 
@@ -36,6 +38,7 @@ import { Public } from "./public.decorator.js";
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly db: DatabaseService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -96,7 +99,9 @@ export class AuthController {
     @Req() req: AuthedRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    await this.auth.logoutAll(authOf(req).userId);
+    const a = authOf(req);
+    await assertNotDemoTenant(this.db, a.tenantId);
+    await this.auth.logoutAll(a.userId);
     this.clearCookie(res);
   }
 
@@ -141,7 +146,9 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
     const input = parse(changePasswordSchema, body);
-    const { token } = await withRetryAfter(res, () => this.auth.changePassword(authOf(req), input));
+    const a = authOf(req);
+    await assertNotDemoTenant(this.db, a.tenantId);
+    const { token } = await withRetryAfter(res, () => this.auth.changePassword(a, input));
     this.setCookie(res, token);
   }
 

@@ -14,6 +14,7 @@
     "db:generate": "pnpm --filter @cleanflow/db db:generate",
     "db:setup-roles": "pnpm --filter @cleanflow/db db:setup-roles",
     "db:migrate": "pnpm --filter @cleanflow/db db:migrate",
+    "db:seed-demo": "pnpm --filter @cleanflow/api db:seed-demo",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

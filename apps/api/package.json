@@ -9,7 +9,8 @@
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:seed-demo": "tsc -p tsconfig.build.json && node dist/cli/seed-demo.js"
   },
   "dependencies": {
     "@cleanflow/db": "workspace:*",

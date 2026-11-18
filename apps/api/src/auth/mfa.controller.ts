@@ -5,6 +5,7 @@ import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { AllowWithoutMfa } from "./allow-without-mfa.decorator.js";
 import type { AuthedRequest } from "./auth.guard.js";
 import { AuthService, type SessionView } from "./auth.service.js";
+import { DatabaseService } from "../infra/database.service.js";
 import {
   clearOptions,
   mfaCookieName,
@@ -14,6 +15,7 @@ import {
   sessionCookieOptions,
 } from "./cookies.js";
 import { ApiError } from "./errors.js";
+import { assertNotDemoTenant } from "./demo-lock.js";
 import { authOf, parse, withRetryAfter } from "./http.js";
 import { MfaService } from "./mfa.service.js";
 import { Public } from "./public.decorator.js";
@@ -24,6 +26,7 @@ export class MfaController {
   constructor(
     private readonly mfa: MfaService,
     private readonly auth: AuthService,
+    private readonly db: DatabaseService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -65,9 +68,9 @@ export class MfaController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ recoveryCodes: string[] }> {
     const { code } = parse(mfaCodeSchema, body);
-    const recoveryCodes = await withRetryAfter(res, () =>
-      this.mfa.enable(authOf(req).userId, code),
-    );
+    const a = authOf(req);
+    await assertNotDemoTenant(this.db, a.tenantId);
+    const recoveryCodes = await withRetryAfter(res, () => this.mfa.enable(a.userId, code));
     return { recoveryCodes };
   }
 
@@ -80,6 +83,7 @@ export class MfaController {
   ): Promise<void> {
     const { password, code } = parse(mfaDisableSchema, body);
     const a = authOf(req);
+    await assertNotDemoTenant(this.db, a.tenantId);
     await withRetryAfter(res, async () => {
       await this.auth.verifyCurrentPassword(a, password);
       await this.mfa.disable(a.userId, code);

@@ -1,6 +1,6 @@
 "use client";
 
-import { loginSchema, mfaCodeSchema } from "@cleanflow/shared";
+import { DEMO_ACCOUNT, loginSchema, mfaCodeSchema } from "@cleanflow/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -88,6 +88,19 @@ export function LoginForm({ next, notice }: { next: string; notice: string | nul
     }
   }
 
+  async function tryDemo() {
+    if (pending) return;
+    setPending(true);
+    try {
+      const form = new FormData();
+      form.set("email", DEMO_ACCOUNT.email);
+      form.set("password", DEMO_ACCOUNT.password);
+      await submitPassword(form);
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
     <form
       ref={formRef}
@@ -120,6 +133,16 @@ export function LoginForm({ next, notice }: { next: string; notice: string | nul
             error={errors.fields.password}
           />
           <SubmitButton pending={pending}>{t("login.submit")}</SubmitButton>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              void tryDemo();
+            }}
+            className="rounded-card border border-line px-4 py-2.5 font-bold disabled:opacity-70"
+          >
+            {t("login.tryDemo")}
+          </button>
           <div className="flex flex-col gap-1 text-sm">
             <Link href="/nie-pamietam-hasla" className="text-accent underline">
               {t("login.forgot")}

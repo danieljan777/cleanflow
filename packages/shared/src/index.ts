@@ -1,4 +1,5 @@
 export { isValidNip, normalizeNip } from "./nip.js";
+export { DEMO_ACCOUNT } from "./demo.js";
 export {
   changePasswordSchema,
   fieldErrors,

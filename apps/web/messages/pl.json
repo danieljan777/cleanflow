@@ -53,7 +53,8 @@
       "password_changed_concurrently": "Hasło zostało w międzyczasie zmienione. Spróbuj ponownie.",
       "reset_token_invalid": "Link do ustawienia hasła jest nieważny, wygasł albo został już użyty. Poproś o nowy.",
       "too_many_attempts": "Zbyt wiele prób. Spróbuj ponownie później.",
-      "unauthenticated": "Sesja wygasła. Zaloguj się ponownie."
+      "unauthenticated": "Sesja wygasła. Zaloguj się ponownie.",
+      "demo_locked": "To konto demo – te ustawienia są wyłączone, żeby inni testerzy mogli dalej z niego korzystać."
     },
     "tenant": {
       "nip_taken": "Firma z tym numerem NIP jest już zarejestrowana."
@@ -102,7 +103,8 @@
       "noAccount": "Nie masz konta?",
       "register": "Zarejestruj firmę",
       "passwordChanged": "Hasło zostało zmienione, a wszystkie urządzenia wylogowane. Zaloguj się nowym hasłem.",
-      "sessionExpired": "Zaloguj się, aby kontynuować."
+      "sessionExpired": "Zaloguj się, aby kontynuować.",
+      "tryDemo": "Wypróbuj konto demo"
     },
     "mfa": {
       "heading": "Weryfikacja dwuetapowa",
