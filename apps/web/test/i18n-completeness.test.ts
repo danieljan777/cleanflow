@@ -24,7 +24,7 @@ function apiErrorCodes(): string[] {
   const codes = new Set<string>();
   for (const file of sourceFiles(join(ROOT, "apps/api/src"))) {
     for (const m of readFileSync(file, "utf8").matchAll(
-      /"((?:auth|tenant|validation)\.[a-z_]+)"/g,
+      /"((?:auth|tenant|validation|clients)\.[a-z_]+)"/g,
     )) {
       if (m[1]) codes.add(m[1]);
     }

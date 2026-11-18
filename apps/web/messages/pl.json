@@ -62,7 +62,11 @@
     "validation": {
       "failed": "Popraw zaznaczone pola."
     },
-    "tooManyRetryIn": "Zbyt wiele prób. Spróbuj ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}."
+    "tooManyRetryIn": "Zbyt wiele prób. Spróbuj ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
+    "clients": {
+      "not_found": "Nie znaleziono klienta.",
+      "site_not_found": "Nie znaleziono obiektu."
+    }
   },
   "fieldErrors": {
     "company_name_required": "Podaj nazwę firmy.",
@@ -254,5 +258,53 @@
     "heading": "Aby kontynuować, włącz weryfikację dwuetapową",
     "text": "Jako właściciel firmy {tenant} chronisz dane klientów i pracowników. Termin na włączenie weryfikacji dwuetapowej minął {date}. Zajmie to około 2 minut – potrzebujesz telefonu z aplikacją uwierzytelniającą (np. Google Authenticator, Microsoft Authenticator, Aegis).",
     "logout": "Wyloguj"
+  },
+  "clients": {
+    "title": "Klienci",
+    "intro": "Osoby i firmy, dla których świadczysz usługi.",
+    "new": "Nowy klient",
+    "empty": "Nie masz jeszcze żadnych klientów.",
+    "table": {
+      "name": "Nazwa",
+      "kind": "Typ",
+      "contact": "Kontakt"
+    },
+    "kind": {
+      "individual": "Osoba prywatna",
+      "company": "Firma"
+    },
+    "form": {
+      "kindLabel": "Typ klienta",
+      "name": "Nazwa / imię i nazwisko",
+      "nip": "NIP",
+      "email": "E-mail",
+      "phone": "Telefon",
+      "notes": "Notatki",
+      "save": "Zapisz",
+      "saveNew": "Dodaj klienta",
+      "created": "Klient dodany.",
+      "saved": "Zmiany zapisane."
+    },
+    "delete": {
+      "button": "Usuń klienta",
+      "confirm": "Usunąć tego klienta? Tej operacji nie można odwrócić. Obiekty klienta też zostaną usunięte.",
+      "confirmYes": "Tak, usuń",
+      "confirmNo": "Nie usuwaj"
+    },
+    "sites": {
+      "heading": "Obiekty",
+      "intro": "Lokalizacje tego klienta (np. biuro, sklep, mieszkanie).",
+      "empty": "Brak obiektów.",
+      "new": "Dodaj obiekt",
+      "label": "Nazwa obiektu",
+      "address": "Adres",
+      "accessNotes": "Instrukcja dostępu (kody, uwagi)",
+      "save": "Zapisz obiekt",
+      "cancel": "Anuluj",
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "deleteConfirm": "Usunąć ten obiekt?"
+    },
+    "notFound": "Nie znaleziono klienta."
   }
 }

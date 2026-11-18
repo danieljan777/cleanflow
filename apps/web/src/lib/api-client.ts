@@ -25,7 +25,7 @@ function parseJson(text: string): unknown {
 }
 
 export async function apiCall<T = unknown>(
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<ApiResult<T>> {
@@ -59,3 +59,6 @@ export async function apiCall<T = unknown>(
 
 export const apiPost = <T = unknown>(path: string, body: unknown = {}) =>
   apiCall<T>("POST", path, body);
+export const apiPatch = <T = unknown>(path: string, body: unknown = {}) =>
+  apiCall<T>("PATCH", path, body);
+export const apiDelete = <T = unknown>(path: string) => apiCall<T>("DELETE", path);

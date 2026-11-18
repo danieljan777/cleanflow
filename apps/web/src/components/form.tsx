@@ -97,6 +97,50 @@ export function PasswordField(props: Omit<FieldProps, "type" | "addon">) {
   );
 }
 
+interface TextareaProps {
+  name: string;
+  label: string;
+  error?: string | undefined;
+  optional?: boolean;
+  rows?: number;
+  defaultValue?: string | undefined;
+}
+
+export function TextareaField({
+  name,
+  label,
+  error,
+  optional,
+  rows = 3,
+  defaultValue,
+}: TextareaProps) {
+  const t = useTranslations("form");
+  const id = useId();
+  const errorId = error ? `${id}-error` : undefined;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-bold">
+        {label}
+        {optional ? <span className="font-normal text-ink-muted"> ({t("optional")})</span> : null}
+      </label>
+      <textarea
+        id={id}
+        name={name}
+        rows={rows}
+        defaultValue={defaultValue}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={errorId}
+        className={`w-full rounded-card border bg-surface px-3 py-2 ${error ? "border-warn" : "border-line"}`}
+      />
+      {error ? (
+        <p id={errorId} className="text-sm font-bold text-warn">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** Ogólny komunikat formularza – ogłaszany przez czytniki ekranu (role="alert"). */
 export function FormAlert({
   children,

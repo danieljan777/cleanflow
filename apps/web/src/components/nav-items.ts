@@ -3,7 +3,7 @@ export const NAV_ITEMS = [
   { key: "dashboard", href: "/" },
   { key: "calendar", href: null },
   { key: "jobs", href: null },
-  { key: "clients", href: null },
+  { key: "clients", href: "/klienci" },
   { key: "invoices", href: null },
   { key: "settings", href: null },
 ] as const;
