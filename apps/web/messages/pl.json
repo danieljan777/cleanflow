@@ -82,7 +82,18 @@
     "mfa_code_required": "Wpisz kod.",
     "mfa_code_invalid": "Kod ma 6 cyfr (z aplikacji) albo 10 znaków (kod zapasowy).",
     "terms_required": "Aby założyć konto, zaakceptuj regulamin i politykę prywatności.",
-    "password_incorrect": "Nieprawidłowe hasło."
+    "password_incorrect": "Nieprawidłowe hasło.",
+    "kind_invalid": "Wybierz typ klienta.",
+    "name_required": "Podaj nazwę lub imię i nazwisko.",
+    "name_too_long": "Nazwa może mieć najwyżej 200 znaków.",
+    "nip_only_for_company": "NIP podajesz tylko dla klienta firmowego.",
+    "phone_invalid": "To nie wygląda na poprawny numer telefonu.",
+    "notes_too_long": "Notatka może mieć najwyżej 2000 znaków.",
+    "label_required": "Podaj nazwę obiektu (np. „Biuro”).",
+    "label_too_long": "Nazwa obiektu może mieć najwyżej 200 znaków.",
+    "address_required": "Podaj adres.",
+    "address_too_long": "Adres może mieć najwyżej 500 znaków.",
+    "access_notes_too_long": "Instrukcja dostępu może mieć najwyżej 2000 znaków."
   },
   "form": {
     "showPassword": "Pokaż hasło",

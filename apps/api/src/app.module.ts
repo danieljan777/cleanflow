@@ -11,6 +11,8 @@ import { OriginGuard } from "./auth/origin.guard.js";
 import { PasswordService } from "./auth/password.service.js";
 import { RateLimiter } from "./auth/rate-limiter.js";
 import { SessionStore } from "./auth/session.store.js";
+import { ClientsController } from "./clients/clients.controller.js";
+import { ClientsService } from "./clients/clients.service.js";
 import { APP_CONFIG, type AppConfig } from "./config/config.js";
 import { HealthController } from "./health/health.controller.js";
 import { DatabaseService } from "./infra/database.service.js";
@@ -24,7 +26,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      controllers: [HealthController, AuthController, MfaController],
+      controllers: [HealthController, AuthController, MfaController, ClientsController],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DatabaseService,
@@ -37,6 +39,7 @@ export class AppModule {
         MfaService,
         MfaChallengeStore,
         AuthService,
+        ClientsService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

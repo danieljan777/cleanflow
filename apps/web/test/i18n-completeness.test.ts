@@ -38,8 +38,13 @@ function fieldErrorCodes(): string[] {
   for (const file of sourceFiles(join(ROOT, "packages/shared/src"))) {
     const src = readFileSync(file, "utf8");
     for (const m of src.matchAll(/error: "([a-z_]+)"/g)) if (m[1]) codes.add(m[1]);
-    for (const m of src.matchAll(/\bname\("([a-z_]+)"\)/g)) {
+    // name("prefix") → prefix_required/too_long; requiredText("prefix", n) → to samo.
+    for (const m of src.matchAll(/\b(?:name|requiredText)\("([a-z_]+)"/g)) {
       if (m[1]) codes.add(`${m[1]}_required`).add(`${m[1]}_too_long`);
+    }
+    // optionalText("prefix", n) → tylko prefix_too_long (pusty tekst nie jest błędem).
+    for (const m of src.matchAll(/\boptionalText\("([a-z_]+)"/g)) {
+      if (m[1]) codes.add(`${m[1]}_too_long`);
     }
   }
   return [...codes].sort();

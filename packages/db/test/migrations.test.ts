@@ -39,6 +39,14 @@ describe("migracje od zera", () => {
       where table_schema = 'public'
       group by table_name order by table_name`);
     expect(rows).toEqual([
+      {
+        table_name: "client_sites",
+        columns: "access_notes,address,client_id,created_at,id,label,tenant_id,updated_at",
+      },
+      {
+        table_name: "clients",
+        columns: "created_at,email,id,kind,name,nip,notes,phone,tenant_id,updated_at",
+      },
       { table_name: "memberships", columns: "created_at,role,tenant_id,user_id" },
       {
         table_name: "tenants",

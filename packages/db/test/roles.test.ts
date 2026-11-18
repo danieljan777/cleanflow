@@ -42,10 +42,12 @@ async function appTablePrivileges(): Promise<{ table_name: string; privileges: s
   return rows;
 }
 
-const EXPECTED_PRIVILEGES = ["memberships", "tenants", "users"].map((table_name) => ({
-  table_name,
-  privileges: "DELETE,INSERT,SELECT,UPDATE",
-}));
+const EXPECTED_PRIVILEGES = ["client_sites", "clients", "memberships", "tenants", "users"].map(
+  (table_name) => ({
+    table_name,
+    privileges: "DELETE,INSERT,SELECT,UPDATE",
+  }),
+);
 
 describe("dokładny zestaw uprawnień app – świeża baza", () => {
   // Musi być PIERWSZY: później blok „idempotencja” ponownie uruchamia setupRoles.

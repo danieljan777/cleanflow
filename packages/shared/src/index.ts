@@ -1,6 +1,14 @@
 export { isValidNip, normalizeNip } from "./nip.js";
 export { DEMO_ACCOUNT } from "./demo.js";
 export {
+  CLIENT_KINDS,
+  clientSchema,
+  clientSiteSchema,
+  type ClientInput,
+  type ClientKind,
+  type ClientSiteInput,
+} from "./clients.js";
+export {
   changePasswordSchema,
   fieldErrors,
   LEGAL_DOCUMENTS,

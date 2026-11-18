@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   pgTable,
   primaryKey,
@@ -47,6 +48,9 @@ export type Locale = (typeof LOCALES)[number];
 
 export const ROLES = ["owner", "manager", "team_leader", "worker", "accountant"] as const;
 export type Role = (typeof ROLES)[number];
+
+export const CLIENT_KINDS = ["individual", "company"] as const;
+export type ClientKind = (typeof CLIENT_KINDS)[number];
 
 /** Firma korzystająca z CleanFlow (najemca w modelu multi-tenant). */
 export const tenants = pgTable(
@@ -108,5 +112,69 @@ export const memberships = pgTable(
     // Klucz główny zaczyna się od tenant_id; to zapytanie „do jakich firm należy osoba?”.
     index("memberships_user_id_idx").on(t.userId),
     check("memberships_role_valid", sql`role in (${sqlList(ROLES)})`),
+  ],
+);
+
+/** Klient firmy – osoba prywatna albo firma (dla firm: NIP, docelowo dociągany z GUS). */
+export const clients = pgTable(
+  "clients",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: CLIENT_KINDS }).notNull(),
+    name: text("name").notNull(),
+    /** 10 cyfr bez separatorów; tylko dla `kind = 'company'` (jak `tenants.nip`). */
+    nip: text("nip"),
+    email: text("email"),
+    phone: text("phone"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("clients_tenant_id_idx").on(t.tenantId),
+    // Cel kompozytowego FK z client_sites (client_id, tenant_id) – bez tego RLS na client_sites
+    // sprawdza TYLKO jej własny tenant_id, nie weryfikując, że klient należy do tej samej firmy.
+    uniqueIndex("clients_tenant_id_id_unique").on(t.tenantId, t.id),
+    check("clients_kind_valid", sql`kind in (${sqlList(CLIENT_KINDS)})`),
+    check("clients_name_length", sql`length(btrim(name)) between 1 and 200`),
+    check("clients_nip_format", sql`nip is null or nip ~ '^[0-9]{10}$'`),
+    check("clients_nip_only_company", sql`kind = 'company' or nip is null`),
+    check("clients_email_format", sql`email is null or email ~ '^[^@[:space:]]+@[^@[:space:]]+$'`),
+  ],
+);
+
+/**
+ * Obiekt (lokalizacja) klienta – jeden klient może mieć wiele adresów
+ * (np. sieć sklepów), każdy z własną instrukcją dostępu.
+ */
+export const clientSites = pgTable(
+  "client_sites",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id").notNull(),
+    label: text("label").notNull(),
+    address: text("address").notNull(),
+    /** Kody do alarmu, instrukcja dostępu dla ekipy – nie RODO wrażliwe, ale nie publiczne. */
+    accessNotes: text("access_notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("client_sites_tenant_id_idx").on(t.tenantId),
+    index("client_sites_client_id_idx").on(t.clientId),
+    // Złożony FK (nie sam client_id) – pilnuje, że obiekt wskazuje na klienta Z TEJ SAMEJ firmy.
+    // Sam FK na clients.id by tego nie wymusił: istnienie wiersza w clients nie zależy od tenant_id.
+    foreignKey({
+      columns: [t.clientId, t.tenantId],
+      foreignColumns: [clients.id, clients.tenantId],
+    }).onDelete("cascade"),
+    check("client_sites_label_length", sql`length(btrim(label)) between 1 and 200`),
+    check("client_sites_address_length", sql`length(btrim(address)) between 1 and 500`),
   ],
 );
