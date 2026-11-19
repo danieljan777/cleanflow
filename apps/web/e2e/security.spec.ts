@@ -148,7 +148,7 @@ test.describe("włączanie 2FA", () => {
     await expect(page.getByRole("heading", { name: "Weryfikacja dwuetapowa" })).toBeVisible();
     await page.getByLabel("Kod").fill(list[0] ?? "");
     await page.getByRole("button", { name: "Potwierdź" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
   });
 
   test("czas na konfigurację minął → komunikat i „Zacznij od nowa” z nowym kluczem", async ({

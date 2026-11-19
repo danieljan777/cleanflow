@@ -52,6 +52,14 @@ test.describe("ochrona stron", () => {
     await expect(page).toHaveURL("/logowanie");
   });
 
+  test("z sesją: / przekierowuje od razu na /pulpit", async ({ page }) => {
+    const a = await createAccount("sesja-root");
+    await loginViaApi(page, a);
+    await page.goto("/");
+    await expect(page).toHaveURL("/pulpit");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Dzień dobry, ${a.fullName}!`);
+  });
+
   test("fałszywe ciasteczko sesji → API je odrzuca → logowanie", async ({ page, context }) => {
     await context.addCookies([
       { name: "cf_session", value: "x".repeat(43), domain: "127.0.0.1", path: "/" },
@@ -62,9 +70,9 @@ test.describe("ochrona stron", () => {
 
   test("po zalogowaniu wraca na stronę z ?dalej=", async ({ page }) => {
     const a = await createAccount("dalej");
-    await page.goto("/logowanie?dalej=%2F%3Fz%3D1");
+    await page.goto("/logowanie?dalej=%2Fpulpit%3Fz%3D1");
     await fillLogin(page, a.email, a.password);
-    await expect(page).toHaveURL("/?z=1");
+    await expect(page).toHaveURL("/pulpit?z=1");
   });
 
   for (const evil of ["https://zla-strona.pl", "//zla-strona.pl", "/\\zla-strona.pl"]) {
@@ -72,7 +80,7 @@ test.describe("ochrona stron", () => {
       const a = await createAccount("evil");
       await page.goto(`/logowanie?dalej=${encodeURIComponent(evil)}`);
       await fillLogin(page, a.email, a.password);
-      await expect(page).toHaveURL("/");
+      await expect(page).toHaveURL("/pulpit");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
         `Dzień dobry, ${a.fullName}!`,
       );
@@ -116,7 +124,7 @@ test.describe("logowanie", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.type(a.password);
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
   });
 
   test("pola mają autocomplete dla menedżerów haseł", async ({ page }) => {
@@ -165,7 +173,7 @@ test.describe("logowanie z 2FA", () => {
     await expect(code).toHaveAttribute("autocomplete", "one-time-code");
     await code.fill(totp(secret));
     await page.getByRole("button", { name: "Potwierdź" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
   });
 
   test("kod zapasowy działa", async ({ page }) => {
@@ -175,7 +183,7 @@ test.describe("logowanie z 2FA", () => {
     await fillLogin(page, a.email, a.password);
     await page.getByLabel("Kod").fill(codes[0] ?? "");
     await page.getByRole("button", { name: "Potwierdź" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
   });
 
   test("zły kod → komunikat, dalej ekran kodu; bez kodu nie ma sesji", async ({ page }) => {
@@ -219,7 +227,7 @@ test.describe("rejestracja", () => {
     await page.getByLabel("Hasło", { exact: true }).fill(PASSWORD);
     await page.getByRole("checkbox").check();
     await page.getByRole("button", { name: "Załóż konto" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
     await expect(page.getByTestId("session-tenant")).toHaveText("Lśniący Dom");
     const rows = await dbQuery<{ document: string }>(
       `select t.document from auth.terms_acceptances t join users u on u.id = t.user_id
@@ -285,7 +293,7 @@ test.describe("reset hasła", () => {
 
     await page.goto("/logowanie");
     await fillLogin(page, a.email, "zupelnie-nowe-haslo-1");
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
 
     // Ponowne użycie linku → czytelny komunikat.
     await page.goto(link ?? "");

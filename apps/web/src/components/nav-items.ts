@@ -1,6 +1,6 @@
 /** Pozycje menu głównego. `href: null` = ekran jeszcze nie istnieje (oznaczony „wkrótce”). */
 export const NAV_ITEMS = [
-  { key: "dashboard", href: "/" },
+  { key: "dashboard", href: "/pulpit" },
   { key: "calendar", href: null },
   { key: "jobs", href: "/zlecenia" },
   { key: "clients", href: "/klienci" },

@@ -57,7 +57,7 @@ export function RegisterForm() {
         setErrors(apiErrorsToForm(res, msg));
         return;
       }
-      router.replace("/");
+      router.replace("/pulpit");
       router.refresh();
     } finally {
       setPending(false);

@@ -15,7 +15,7 @@ test.describe("przycisk „Wypróbuj konto demo”", () => {
     await ensureDemoAccount();
     await page.goto("/logowanie");
     await page.getByRole("button", { name: "Wypróbuj konto demo" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Dzień dobry, Zespół CleanFlow!",
     );
@@ -29,7 +29,7 @@ test.describe("konto demo – ustawienia zablokowane w interfejsie", () => {
     await ensureDemoAccount();
     await page.goto("/logowanie");
     await page.getByRole("button", { name: "Wypróbuj konto demo" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
     await page.goto("/konto/bezpieczenstwo");
 
     await page.getByLabel("Obecne hasło").fill("Sprobuj-CleanFlow-2026");
@@ -41,7 +41,7 @@ test.describe("konto demo – ustawienia zablokowane w interfejsie", () => {
     await page.context().clearCookies();
     await page.goto("/logowanie");
     await page.getByRole("button", { name: "Wypróbuj konto demo" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
   });
 
   test("włączenie 2FA na koncie demo → komunikat blokady", async ({ page }) => {
@@ -67,7 +67,7 @@ test.describe("konto demo – ustawienia zablokowane w interfejsie", () => {
     await ensureDemoAccount();
     await page.goto("/logowanie");
     await page.getByRole("button", { name: "Wypróbuj konto demo" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/pulpit");
     await page.goto("/konto/bezpieczenstwo");
     await page.getByRole("button", { name: "Wyloguj ze wszystkich urządzeń" }).click();
     await page.getByRole("button", { name: "Tak, wyloguj wszędzie" }).click();

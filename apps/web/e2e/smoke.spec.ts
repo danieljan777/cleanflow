@@ -32,7 +32,7 @@ function watch(page: Page) {
 test.describe("pulpit", () => {
   test("ładuje się po polsku, z danymi z API przez /api i bez błędów", async ({ page }) => {
     const w = watch(page);
-    const res = await page.goto("/");
+    const res = await page.goto("/pulpit");
     expect(res?.status()).toBe(200);
     await expect(page.locator("html")).toHaveAttribute("lang", "pl");
     await expect(page).toHaveTitle("Pulpit · CleanFlow");
@@ -45,7 +45,7 @@ test.describe("pulpit", () => {
   });
 
   test("fonty z prototypu, serwowane lokalnie", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/pulpit");
     await page.evaluate(() => document.fonts.ready);
     const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
     expect(family).toMatch(/Atkinson/i);
@@ -81,7 +81,7 @@ test.describe("nagłówki bezpieczeństwa", () => {
   test("każdy <script> w HTML z serwera ma nonce z nagłówka CSP", async ({ page }) => {
     // Fragmenty JS doładowywane później dodaje już zaufany skrypt – na to pozwala 'strict-dynamic'
     // (brak naruszeń CSP sprawdza test pulpitu). Tu pilnujemy tego, co wysyła serwer.
-    const res = await page.request.get("/");
+    const res = await page.request.get("/pulpit");
     expect(res.status()).toBe(200);
     const nonce = /'nonce-([^']+)'/.exec(res.headers()["content-security-policy"] ?? "")?.[1];
     expect(nonce).toBeTruthy();
@@ -125,7 +125,7 @@ test.describe("menu", () => {
   test("komputer: menu widoczne, Pulpit oznaczony jako bieżący, ekrany przyszłe – „wkrótce”", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/pulpit");
     const nav = page.getByRole("navigation", { name: "Menu główne" });
     await expect(nav).toBeVisible();
     await expect(nav.getByRole("link", { name: "Pulpit" })).toHaveAttribute("aria-current", "page");
@@ -135,7 +135,7 @@ test.describe("menu", () => {
 
   test("telefon: menu schowane, przycisk je otwiera i zamyka", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
+    await page.goto("/pulpit");
     const nav = page.getByRole("navigation", { name: "Menu główne" });
     await expect(nav).toBeHidden();
     const toggle = page.getByRole("button", { name: "Otwórz menu" });
@@ -151,7 +151,7 @@ test.describe("menu", () => {
   });
 
   test("klawiatura: pierwszy Tab → „Przejdź do treści”", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/pulpit");
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: "Przejdź do treści" })).toBeFocused();
   });
@@ -164,7 +164,7 @@ test.describe("dostępność (axe-core, WCAG 2.1 AA)", () => {
   ] as const) {
     test(`${name}: brak poważnych naruszeń`, async ({ page }) => {
       await page.setViewportSize(size);
-      await page.goto("/");
+      await page.goto("/pulpit");
       if (size.width < 768) await page.getByRole("button", { name: "Otwórz menu" }).click();
       const result = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
