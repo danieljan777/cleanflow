@@ -20,10 +20,7 @@ export default async function DashboardPage() {
       <h1 className="text-2xl font-bold">{t("hello", { name: session.user.fullName })}</h1>
       <p className="text-ink-muted">{t("intro")}</p>
       {session.mfa.enabled && session.mfa.recoveryCodesLeft <= LOW_RECOVERY_CODES ? (
-        <p
-          data-testid="low-codes"
-          className="rounded-card border border-line bg-surface p-3 text-sm"
-        >
+        <p data-testid="low-codes" className="rounded-card bg-surface p-3 text-sm shadow-card">
           {tr("lowCodes", { count: session.mfa.recoveryCodesLeft })}{" "}
           <Link href="/konto/bezpieczenstwo" className="text-accent underline">
             {tr("lowCodesAction")}
@@ -31,7 +28,7 @@ export default async function DashboardPage() {
         </p>
       ) : null}
       <p>{t("today", { date: formatDate(new Date()) })}</p>
-      <section className="rounded-card border border-line bg-surface p-4">
+      <section className="rounded-card bg-surface p-4 shadow-card">
         <h2 className="text-sm text-ink-muted">{t("serverStatus")}</h2>
         <p
           data-testid="api-status"

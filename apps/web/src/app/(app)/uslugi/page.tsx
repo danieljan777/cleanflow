@@ -47,7 +47,7 @@ export default async function ServicesPage() {
             <li key={s.id}>
               <Link
                 href={`/uslugi/${s.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3 hover:bg-bg"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface px-4 py-3 shadow-card transition-shadow hover:shadow-card-hover"
               >
                 <span className="font-bold">{s.name}</span>
                 <span className="text-sm text-ink-muted">

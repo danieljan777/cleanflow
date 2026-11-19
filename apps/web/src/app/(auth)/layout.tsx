@@ -10,9 +10,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
       <Link href="/logowanie" className="text-2xl font-bold text-accent">
         {t("name")}
       </Link>
-      <div className="w-full max-w-md rounded-card border border-line bg-surface p-6 shadow-sm">
-        {children}
-      </div>
+      <div className="w-full max-w-md rounded-card bg-surface p-6 shadow-card">{children}</div>
     </main>
   );
 }

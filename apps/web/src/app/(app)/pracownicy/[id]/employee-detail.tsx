@@ -247,7 +247,7 @@ function DocumentsSection({
           ) : (
             <li
               key={doc.id}
-              className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
+              className="flex flex-col gap-2 rounded-card bg-surface p-4 shadow-card"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>

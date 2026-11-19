@@ -46,7 +46,7 @@ export default async function EmployeesPage() {
             <li key={e.id}>
               <Link
                 href={`/pracownicy/${e.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3 hover:bg-bg"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface px-4 py-3 shadow-card transition-shadow hover:shadow-card-hover"
               >
                 <span className="font-bold">
                   {e.fullName}

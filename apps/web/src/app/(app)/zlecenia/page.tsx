@@ -49,7 +49,7 @@ export default async function JobsPage() {
             <li key={j.id}>
               <Link
                 href={`/zlecenia/${j.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3 hover:bg-bg"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-surface px-4 py-3 shadow-card transition-shadow hover:shadow-card-hover"
               >
                 <span className="font-bold">
                   {j.clientName}

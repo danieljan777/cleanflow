@@ -16,7 +16,13 @@
   --color-warn: #9a4a05;
   --color-warn-soft: #fdf3ea;
   --color-ok: #2c6e2f;
-  --radius-card: 8px;
+  /* Wyróżnienie marketingowe (landing) – NIE używać do stanów błędu/sukcesu (te mają własne,
+     kontrastowo dobrane kolory wyżej; ten jest dobrany pod duży, pogrubiony tekst na jasnym tle). */
+  --color-highlight: #a8470a;
+  --color-highlight-ink: #ffffff;
+  --radius-card: 10px;
+  --shadow-card: 0 1px 2px rgba(22, 33, 30, 0.05), 0 12px 28px -10px rgba(22, 33, 30, 0.18);
+  --shadow-card-hover: 0 2px 4px rgba(22, 33, 30, 0.07), 0 16px 32px -8px rgba(22, 33, 30, 0.22);
   --font-sans: var(--font-atkinson), "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
