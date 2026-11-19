@@ -75,6 +75,9 @@
     "employees": {
       "not_found": "Nie znaleziono pracownika.",
       "document_not_found": "Nie znaleziono dokumentu."
+    },
+    "jobs": {
+      "not_found": "Nie znaleziono zlecenia."
     }
   },
   "fieldErrors": {
@@ -115,7 +118,7 @@
     "norm_minutes_too_large": "Norma czasowa jest za duża.",
     "checklist_item_required": "Czynność nie może być pusta.",
     "checklist_item_too_long": "Nazwa czynności jest za długa.",
-    "checklist_too_long": "Lista czynności jest za długa (maks. 50).",
+    "checklist_too_long": "Lista czynności jest za długa (maks. 100).",
     "employment_type_invalid": "Wybierz formę zatrudnienia z listy.",
     "rate_type_invalid": "Wybierz typ stawki.",
     "rate_required": "Podaj stawkę.",
@@ -129,7 +132,20 @@
     "languages_too_long": "Lista języków jest za długa (maks. 20).",
     "doc_label_required": "Podaj nazwę dokumentu.",
     "doc_label_too_long": "Nazwa dokumentu może mieć najwyżej 200 znaków.",
-    "expires_at_invalid": "Podaj poprawną datę (RRRR-MM-DD)."
+    "expires_at_invalid": "Podaj poprawną datę (RRRR-MM-DD).",
+    "client_id_invalid": "Wybierz klienta z listy.",
+    "client_id_not_found": "Wybrany klient nie istnieje.",
+    "site_id_invalid": "Nieprawidłowy obiekt.",
+    "site_id_not_found": "Wybrany obiekt nie należy do tego klienta.",
+    "employee_id_invalid": "Nieprawidłowy pracownik.",
+    "employee_id_not_found": "Wybrany pracownik nie istnieje.",
+    "service_id_invalid": "Nieprawidłowa usługa.",
+    "service_id_not_found": "Wybrana usługa nie istnieje.",
+    "status_invalid": "Wybierz status z listy.",
+    "scheduled_at_invalid": "Podaj poprawny termin.",
+    "price_required": "Podaj cenę.",
+    "price_invalid": "Cena musi być liczbą całkowitą, nie mniejszą niż 0.",
+    "price_too_large": "Cena jest za wysoka."
   },
   "form": {
     "showPassword": "Pokaż hasło",
@@ -439,5 +455,50 @@
       "deleteConfirm": "Usunąć ten dokument?"
     },
     "notFound": "Nie znaleziono pracownika."
+  },
+  "jobs": {
+    "title": "Zlecenia",
+    "intro": "Cykl życia zlecenia – od zgłoszenia po rozliczenie.",
+    "new": "Nowe zlecenie",
+    "empty": "Nie masz jeszcze żadnych zleceń.",
+    "notScheduled": "brak terminu",
+    "status": {
+      "nowe": "Nowe",
+      "zaplanowane": "Zaplanowane",
+      "w_drodze": "W drodze",
+      "w_realizacji": "W realizacji",
+      "do_akceptacji": "Do akceptacji",
+      "zakonczone": "Zakończone",
+      "rozliczone": "Rozliczone"
+    },
+    "form": {
+      "client": "Klient",
+      "clientPlaceholder": "— wybierz klienta —",
+      "employee": "Przypisany pracownik",
+      "employeeNone": "— nieprzypisany —",
+      "service": "Usługa (wypełnia cenę i checklistę)",
+      "serviceNone": "— brak —",
+      "applyService": "Zastosuj z usługi",
+      "status": "Status",
+      "scheduledAt": "Termin",
+      "price": "Cena (zł)",
+      "checklist": "Checklista czynności",
+      "checklistItem": "Czynność",
+      "checklistDone": "Wykonano – czynność",
+      "checklistAdd": "Dodaj czynność",
+      "checklistRemove": "Usuń",
+      "checklistEmpty": "Brak czynności na liście.",
+      "notes": "Notatki",
+      "save": "Zapisz",
+      "saveNew": "Dodaj zlecenie",
+      "saved": "Zmiany zapisane."
+    },
+    "delete": {
+      "button": "Usuń zlecenie",
+      "confirm": "Usunąć to zlecenie? Tej operacji nie można odwrócić.",
+      "confirmYes": "Tak, usuń",
+      "confirmNo": "Nie usuwaj"
+    },
+    "notFound": "Nie znaleziono zlecenia."
   }
 }

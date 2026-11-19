@@ -19,6 +19,7 @@ export {
   type EmploymentType,
   type RateType,
 } from "./employees.js";
+export { JOB_STATUSES, jobSchema, type JobInput, type JobStatus } from "./jobs.js";
 export {
   changePasswordSchema,
   fieldErrors,

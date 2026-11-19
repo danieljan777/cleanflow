@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -170,6 +171,8 @@ export const clientSites = pgTable(
   (t) => [
     index("client_sites_tenant_id_idx").on(t.tenantId),
     index("client_sites_client_id_idx").on(t.clientId),
+    // Cel kompozytowego FK z jobs.site_id (ten sam powód co clients_tenant_id_id_unique).
+    uniqueIndex("client_sites_tenant_id_id_unique").on(t.tenantId, t.id),
     // Złożony FK (nie sam client_id) – pilnuje, że obiekt wskazuje na klienta Z TEJ SAMEJ firmy.
     // Sam FK na clients.id by tego nie wymusił: istnienie wiersza w clients nie zależy od tenant_id.
     foreignKey({
@@ -210,6 +213,8 @@ export const services = pgTable(
   },
   (t) => [
     index("services_tenant_id_idx").on(t.tenantId),
+    // Cel kompozytowego FK z jobs.service_id (ten sam powód co clients_tenant_id_id_unique).
+    uniqueIndex("services_tenant_id_id_unique").on(t.tenantId, t.id),
     check("services_unit_valid", sql`unit in (${sqlList(SERVICE_UNITS)})`),
     check("services_name_length", sql`length(btrim(name)) between 1 and 200`),
     check("services_base_price_nonnegative", sql`base_price_cents >= 0`),
@@ -301,5 +306,67 @@ export const employeeDocuments = pgTable(
       foreignColumns: [employees.id, employees.tenantId],
     }).onDelete("cascade"),
     check("employee_documents_label_length", sql`length(btrim(label)) between 1 and 200`),
+  ],
+);
+
+export const JOB_STATUSES = [
+  "nowe",
+  "zaplanowane",
+  "w_drodze",
+  "w_realizacji",
+  "do_akceptacji",
+  "zakonczone",
+  "rozliczone",
+] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+
+export interface JobChecklistItem {
+  label: string;
+  done: boolean;
+}
+
+/**
+ * Zlecenie (Etap 2, krok 5 – rdzeń modułu 3.5, bez zdjęć/podpisu/reklamacji, które wymagają
+ * PWA z Fazy 3). `clientId` jest WYMAGANY i ma złożony FK z CASCADE (wzorzec client_sites) –
+ * usunięcie klienta kasuje jego zlecenia, tak jak już kasuje jego obiekty.
+ *
+ * `siteId`/`employeeId`/`serviceId` są OPCJONALNE i CELOWO bez złożonego FK: PostgreSQL przy
+ * `ON DELETE SET NULL` na złożonym kluczu zeruje WSZYSTKIE jego kolumny, czyli też `tenantId`
+ * (NOT NULL) – błąd. Zamiast tego warstwa serwisu (`jobs.service.ts`) sprawdza istnienie i
+ * przynależność do firmy przed zapisem (ten sam efekt, bez tej pułapki Postgresa).
+ */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id").notNull(),
+    siteId: uuid("site_id"),
+    employeeId: uuid("employee_id"),
+    serviceId: uuid("service_id"),
+    status: text("status", { enum: JOB_STATUSES }).notNull().default("nowe"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    priceCents: integer("price_cents").notNull(),
+    /** Skopiowana z usługi przy tworzeniu, potem edytowana niezależnie – odhaczana w aplikacji. */
+    checklist: jsonb("checklist")
+      .$type<JobChecklistItem[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("jobs_tenant_id_idx").on(t.tenantId),
+    index("jobs_client_id_idx").on(t.clientId),
+    index("jobs_employee_id_idx").on(t.employeeId),
+    foreignKey({
+      columns: [t.clientId, t.tenantId],
+      foreignColumns: [clients.id, clients.tenantId],
+    }).onDelete("cascade"),
+    check("jobs_status_valid", sql`status in (${sqlList(JOB_STATUSES)})`),
+    check("jobs_price_nonnegative", sql`price_cents >= 0`),
   ],
 );

@@ -56,6 +56,11 @@ describe("migracje od zera", () => {
         columns:
           "active,created_at,email,employment_type,full_name,id,languages,notes,phone,qualifications,rate_cents,rate_type,tenant_id,updated_at",
       },
+      {
+        table_name: "jobs",
+        columns:
+          "checklist,client_id,created_at,employee_id,id,notes,price_cents,scheduled_at,service_id,site_id,status,tenant_id,updated_at",
+      },
       { table_name: "memberships", columns: "created_at,role,tenant_id,user_id" },
       {
         table_name: "services",

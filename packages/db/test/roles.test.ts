@@ -47,6 +47,7 @@ const EXPECTED_PRIVILEGES = [
   "clients",
   "employee_documents",
   "employees",
+  "jobs",
   "memberships",
   "services",
   "tenants",

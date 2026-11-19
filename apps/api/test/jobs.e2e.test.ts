@@ -1,0 +1,281 @@
+import "reflect-metadata";
+import { randomBytes, randomUUID } from "node:crypto";
+import type { Server } from "node:http";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import { createTestDatabase, type TestDatabase } from "@cleanflow/db/testing";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { AppModule } from "../src/app.module.js";
+import type { AppConfig } from "../src/config/config.js";
+import { createTestValkey } from "./valkey-helpers.js";
+
+/**
+ * e2e Etap 2, krok 5: zlecenia. CRUD + walidacja odwołań (klient/obiekt/pracownik/usługa) +
+ * izolacja firm z poziomu API (wzorzec `clients.e2e.test.ts`; baza przetestowana w
+ * `packages/db/test/jobs.test.ts`).
+ */
+const RUN = randomBytes(4).toString("hex");
+const PASSWORD = "haslo-do-testow-zlecenia";
+
+let testDb: TestDatabase;
+let vk: Awaited<ReturnType<typeof createTestValkey>>;
+let config: AppConfig;
+let app: INestApplication;
+let ORIGIN: string;
+const cleanups: (() => Promise<unknown>)[] = [];
+
+const http = () => request(app.getHttpServer() as Server);
+const authed = (method: "get" | "post" | "patch" | "delete", path: string, cookie: string) =>
+  http()[method](path).set("Origin", ORIGIN).set("Cookie", cookie);
+const post = (path: string, cookie: string, body?: object) => {
+  const r = authed("post", path, cookie);
+  return body ? r.send(body) : r.send({});
+};
+const patch = (path: string, cookie: string, body: object) =>
+  authed("patch", path, cookie).send(body);
+
+function setCookies(res: request.Response): string[] {
+  const h = res.headers["set-cookie"] as string[] | string | undefined;
+  return h === undefined ? [] : Array.isArray(h) ? h : [h];
+}
+function cookie(res: request.Response, name: string): string | undefined {
+  return setCookies(res)
+    .find((c) => c.startsWith(`${name}=`) && !c.startsWith(`${name}=;`))
+    ?.split(";")[0];
+}
+
+async function registerAccount(local: string): Promise<string> {
+  const res = await post("/auth/register", "", {
+    companyName: `Firma ${local}`,
+    acceptTerms: true,
+    fullName: "Ola Nowak",
+    email: `${local}-${RUN}@x.pl`,
+    password: PASSWORD,
+  });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return cookie(res, "cf_session") ?? "";
+}
+
+async function createClient(session: string, name = "Klient testowy"): Promise<string> {
+  const res = await post("/clients", session, { kind: "individual", name });
+  return (res.body as { id: string }).id;
+}
+
+beforeAll(async () => {
+  testDb = await createTestDatabase();
+  cleanups.push(() => testDb.drop());
+  vk = await createTestValkey();
+  cleanups.push(() => vk.cleanup());
+  config = { ...vk.config, POSTGRES_DB: testDb.name };
+  ORIGIN = config.WEB_ORIGINS[0] ?? "";
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule.forRoot(config)],
+  }).compile();
+  app = moduleRef.createNestApplication({ logger: false });
+  cleanups.push(() => app.close());
+  await app.init();
+}, 60_000);
+
+afterAll(async () => {
+  for (const fn of cleanups.reverse()) await fn();
+});
+
+beforeEach(async () => {
+  const keys = await vk.valkey.client.keys(`${config.VALKEY_KEY_PREFIX}rl:*`);
+  if (keys.length) await vk.valkey.client.del(...keys);
+});
+
+describe("CRUD zleceń", () => {
+  it("tworzy zlecenie z samym klientem (reszta opcjonalna)", async () => {
+    const session = await registerAccount("tworz");
+    const clientId = await createClient(session, "Jan Testowy");
+    const created = await post("/jobs", session, { clientId, priceCents: 10000 });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body).toMatchObject({
+      clientId,
+      clientName: "Jan Testowy",
+      status: "nowe",
+      checklist: [],
+    });
+  });
+
+  it("lista zleceń zawiera nazwę klienta", async () => {
+    const session = await registerAccount("lista");
+    const clientId = await createClient(session, "Z listy");
+    await post("/jobs", session, { clientId, priceCents: 5000 });
+    const list = await authed("get", "/jobs", session);
+    expect(list.status).toBe(200);
+    expect((list.body as { clientName: string }[]).map((j) => j.clientName)).toContain("Z listy");
+  });
+
+  it("aktualizuje status i checklistę zlecenia", async () => {
+    const session = await registerAccount("edycja");
+    const clientId = await createClient(session);
+    const created = await post("/jobs", session, { clientId, priceCents: 10000 });
+    const id = (created.body as { id: string }).id;
+    const updated = await patch(`/jobs/${id}`, session, {
+      clientId,
+      priceCents: 10000,
+      status: "zaplanowane",
+      checklist: [{ label: "Odkurzyć", done: true }],
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({
+      status: "zaplanowane",
+      checklist: [{ label: "Odkurzyć", done: true }],
+    });
+  });
+
+  it("usuwa zlecenie – potem 404", async () => {
+    const session = await registerAccount("usun");
+    const clientId = await createClient(session);
+    const created = await post("/jobs", session, { clientId, priceCents: 10000 });
+    const id = (created.body as { id: string }).id;
+    expect((await authed("delete", `/jobs/${id}`, session)).status).toBe(204);
+    expect((await authed("get", `/jobs/${id}`, session)).status).toBe(404);
+  });
+
+  it("walidacja: ujemna cena → 400 z polem", async () => {
+    const session = await registerAccount("walidacja");
+    const clientId = await createClient(session);
+    const res = await post("/jobs", session, { clientId, priceCents: -1 });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      code: "validation.failed",
+      fields: { priceCents: "price_invalid" },
+    });
+  });
+
+  it("walidacja: nieznany status → 400 z polem", async () => {
+    const session = await registerAccount("walidacja-status");
+    const clientId = await createClient(session);
+    const res = await post("/jobs", session, { clientId, priceCents: 1000, status: "w_kosmosie" });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ code: "validation.failed", fields: { status: "status_invalid" } });
+  });
+
+  it("nieistniejący klient → 400 client_id_not_found (nie 500)", async () => {
+    const session = await registerAccount("zly-klient");
+    const res = await post("/jobs", session, { clientId: randomUUID(), priceCents: 1000 });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      code: "validation.failed",
+      fields: { clientId: "client_id_not_found" },
+    });
+  });
+
+  it("nieistniejący/źle sformatowany id → 404", async () => {
+    const session = await registerAccount("404");
+    expect((await authed("get", `/jobs/${randomUUID()}`, session)).status).toBe(404);
+    expect((await authed("get", "/jobs/nie-uuid", session)).status).toBe(404);
+  });
+
+  it("bez sesji → 401", async () => {
+    expect((await http().get("/jobs")).status).toBe(401);
+  });
+});
+
+describe("walidacja odwołań (obiekt/pracownik/usługa)", () => {
+  it("obiekt innego klienta → 400 site_id_not_found", async () => {
+    const session = await registerAccount("zly-site");
+    const clientA = await createClient(session, "Klient A");
+    const clientB = await createClient(session, "Klient B");
+    const site = await post(`/clients/${clientB}/sites`, session, {
+      label: "Biuro B",
+      address: "X",
+    });
+    const siteId = (site.body as { id: string }).id;
+
+    const res = await post("/jobs", session, { clientId: clientA, siteId, priceCents: 1000 });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      code: "validation.failed",
+      fields: { siteId: "site_id_not_found" },
+    });
+  });
+
+  it("obiekt WŁAŚCIWEGO klienta → przyjęte", async () => {
+    const session = await registerAccount("dobry-site");
+    const clientId = await createClient(session);
+    const site = await post(`/clients/${clientId}/sites`, session, {
+      label: "Biuro",
+      address: "X",
+    });
+    const siteId = (site.body as { id: string }).id;
+
+    const res = await post("/jobs", session, { clientId, siteId, priceCents: 1000 });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body).toMatchObject({ siteId });
+  });
+
+  it("nieistniejący pracownik → 400 employee_id_not_found", async () => {
+    const session = await registerAccount("zly-pracownik");
+    const clientId = await createClient(session);
+    const res = await post("/jobs", session, {
+      clientId,
+      employeeId: randomUUID(),
+      priceCents: 1000,
+    });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      code: "validation.failed",
+      fields: { employeeId: "employee_id_not_found" },
+    });
+  });
+
+  it("nieistniejąca usługa → 400 service_id_not_found", async () => {
+    const session = await registerAccount("zla-usluga");
+    const clientId = await createClient(session);
+    const res = await post("/jobs", session, {
+      clientId,
+      serviceId: randomUUID(),
+      priceCents: 1000,
+    });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      code: "validation.failed",
+      fields: { serviceId: "service_id_not_found" },
+    });
+  });
+});
+
+describe("izolacja firm (RLS) z poziomu API", () => {
+  it("firma B nie utworzy zlecenia dla klienta firmy A", async () => {
+    const sessionA = await registerAccount("iso-a");
+    const sessionB = await registerAccount("iso-b");
+    const clientA = await createClient(sessionA, "Klient A");
+
+    const res = await post("/jobs", sessionB, { clientId: clientA, priceCents: 1000 });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      code: "validation.failed",
+      fields: { clientId: "client_id_not_found" },
+    });
+  });
+
+  it("firma B nie widzi, nie edytuje i nie usuwa zlecenia firmy A", async () => {
+    const sessionA = await registerAccount("iso-job-a");
+    const sessionB = await registerAccount("iso-job-b");
+    const clientA = await createClient(sessionA);
+    const created = await post("/jobs", sessionA, { clientId: clientA, priceCents: 1000 });
+    const id = (created.body as { id: string }).id;
+
+    expect((await authed("get", `/jobs/${id}`, sessionB)).status).toBe(404);
+    expect((await authed("delete", `/jobs/${id}`, sessionB)).status).toBe(404);
+
+    const still = await authed("get", `/jobs/${id}`, sessionA);
+    expect(still.status).toBe(200);
+  });
+
+  it("firma B widzi tylko swoje zlecenia na liście", async () => {
+    const sessionA = await registerAccount("iso-lista-a");
+    const sessionB = await registerAccount("iso-lista-b");
+    const clientA = await createClient(sessionA, "Tylko A");
+    await post("/jobs", sessionA, { clientId: clientA, priceCents: 1000 });
+    const listB = await authed("get", "/jobs", sessionB);
+    expect((listB.body as { clientName: string }[]).map((j) => j.clientName)).not.toContain(
+      "Tylko A",
+    );
+  });
+});
