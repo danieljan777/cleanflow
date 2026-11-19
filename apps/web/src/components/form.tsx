@@ -141,6 +141,95 @@ export function TextareaField({
   );
 }
 
+interface TextListFieldLabels {
+  legend: string;
+  itemLabel: string;
+  addLabel: string;
+  removeLabel: string;
+  emptyLabel: string;
+}
+
+/**
+ * Edytor listy tekstowej o zmiennej długości (dodaj/usuń/edytuj pozycję), kolejność ma
+ * znaczenie. Używany dla checklisty usług i kwalifikacji/języków pracownika – te same zasady
+ * błędów co zod: błąd całej tablicy pod kluczem `fieldKey`, błąd pozycji pod `fieldKey.index`.
+ */
+export function TextListField({
+  fieldKey,
+  items,
+  onChange,
+  labels,
+  errors,
+}: {
+  fieldKey: string;
+  items: string[];
+  onChange: (items: string[]) => void;
+  labels: TextListFieldLabels;
+  errors: Record<string, string>;
+}) {
+  function updateItem(index: number, value: string) {
+    onChange(items.map((item, i) => (i === index ? value : item)));
+  }
+  function removeItem(index: number) {
+    onChange(items.filter((_, i) => i !== index));
+  }
+  function addItem() {
+    onChange([...items, ""]);
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="font-bold">{labels.legend}</legend>
+      {items.length === 0 ? (
+        <p className="text-ink-muted">{labels.emptyLabel}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {items.map((item, index) => {
+            const itemError = errors[`${fieldKey}.${String(index)}`];
+            const id = `${fieldKey}-${String(index)}`;
+            return (
+              <li key={index} className="flex flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <label className="sr-only" htmlFor={id}>
+                    {labels.itemLabel} {index + 1}
+                  </label>
+                  <input
+                    id={id}
+                    value={item}
+                    aria-invalid={itemError ? true : undefined}
+                    onChange={(e) => {
+                      updateItem(index, e.target.value);
+                    }}
+                    className={`w-full max-w-md rounded-card border bg-surface px-3 py-2 ${itemError ? "border-warn" : "border-line"}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      removeItem(index);
+                    }}
+                    className="rounded-card border border-line px-3 py-2 text-sm"
+                  >
+                    {labels.removeLabel}
+                  </button>
+                </div>
+                {itemError ? <p className="text-sm font-bold text-warn">{itemError}</p> : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {errors[fieldKey] ? <p className="text-sm font-bold text-warn">{errors[fieldKey]}</p> : null}
+      <button
+        type="button"
+        onClick={addItem}
+        className="self-start rounded-card border border-line px-4 py-2 text-sm"
+      >
+        {labels.addLabel}
+      </button>
+    </fieldset>
+  );
+}
+
 /** Ogólny komunikat formularza – ogłaszany przez czytniki ekranu (role="alert"). */
 export function FormAlert({
   children,

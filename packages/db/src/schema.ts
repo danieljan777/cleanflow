@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -213,5 +214,92 @@ export const services = pgTable(
     check("services_name_length", sql`length(btrim(name)) between 1 and 200`),
     check("services_base_price_nonnegative", sql`base_price_cents >= 0`),
     check("services_norm_minutes_positive", sql`norm_minutes is null or norm_minutes > 0`),
+  ],
+);
+
+export const EMPLOYMENT_TYPES = ["umowa_o_prace", "zlecenie", "b2b", "inne"] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+
+export const RATE_TYPES = ["hourly", "piece"] as const;
+export type RateType = (typeof RATE_TYPES)[number];
+
+/**
+ * Kartoteka pracownika (Etap 2, krok 4). Nie zastępuje systemu kadrowo-płacowego – dostarcza
+ * mu gotowych danych (forma zatrudnienia, stawka, kwalifikacje). Login/PWA (Faza 3) dowiąże się
+ * później opcjonalną kolumną `user_id`; na razie kartoteka istnieje niezależnie od konta.
+ */
+export const employees = pgTable(
+  "employees",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    fullName: text("full_name").notNull(),
+    employmentType: text("employment_type", { enum: EMPLOYMENT_TYPES }).notNull(),
+    rateType: text("rate_type", { enum: RATE_TYPES }).notNull(),
+    rateCents: integer("rate_cents").notNull(),
+    /** Np. „praca na wysokości”, „maszyny czyszczące” – wolny tekst, bez słownika na start. */
+    qualifications: text("qualifications")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    languages: text("languages")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    phone: text("phone"),
+    email: text("email"),
+    /** Zatrudniony / zwolniony – archiwizacja zamiast usuwania (historia zleceń, dokumentów). */
+    active: boolean("active").notNull().default(true),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("employees_tenant_id_idx").on(t.tenantId),
+    // Cel kompozytowego FK z employee_documents (ten sam wzorzec co clients/client_sites).
+    uniqueIndex("employees_tenant_id_id_unique").on(t.tenantId, t.id),
+    check(
+      "employees_employment_type_valid",
+      sql`employment_type in (${sqlList(EMPLOYMENT_TYPES)})`,
+    ),
+    check("employees_rate_type_valid", sql`rate_type in (${sqlList(RATE_TYPES)})`),
+    check("employees_full_name_length", sql`length(btrim(full_name)) between 1 and 200`),
+    check("employees_rate_nonnegative", sql`rate_cents >= 0`),
+    check(
+      "employees_email_format",
+      sql`email is null or email ~ '^[^@[:space:]]+@[^@[:space:]]+$'`,
+    ),
+  ],
+);
+
+/**
+ * Dokument pracownika z terminem ważności (badania lekarskie, szkolenie BHP, zezwolenie na
+ * pracę) – dashboard (krok późniejszy) ostrzega o zbliżającym się/minionym terminie.
+ */
+export const employeeDocuments = pgTable(
+  "employee_documents",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    employeeId: uuid("employee_id").notNull(),
+    label: text("label").notNull(),
+    expiresAt: date("expires_at", { mode: "string" }).notNull(),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("employee_documents_tenant_id_idx").on(t.tenantId),
+    index("employee_documents_employee_id_idx").on(t.employeeId),
+    // Złożony FK – pilnuje, że dokument wskazuje na pracownika Z TEJ SAMEJ firmy (wzorzec client_sites).
+    foreignKey({
+      columns: [t.employeeId, t.tenantId],
+      foreignColumns: [employees.id, employees.tenantId],
+    }).onDelete("cascade"),
+    check("employee_documents_label_length", sql`length(btrim(label)) between 1 and 200`),
   ],
 );

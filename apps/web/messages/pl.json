@@ -25,7 +25,8 @@
     "clients": "Klienci",
     "invoices": "Faktury",
     "settings": "Ustawienia",
-    "services": "Katalog usług"
+    "services": "Katalog usług",
+    "employees": "Pracownicy"
   },
   "dashboard": {
     "title": "Pulpit",
@@ -70,6 +71,10 @@
     },
     "services": {
       "not_found": "Nie znaleziono usługi."
+    },
+    "employees": {
+      "not_found": "Nie znaleziono pracownika.",
+      "document_not_found": "Nie znaleziono dokumentu."
     }
   },
   "fieldErrors": {
@@ -110,7 +115,21 @@
     "norm_minutes_too_large": "Norma czasowa jest za duża.",
     "checklist_item_required": "Czynność nie może być pusta.",
     "checklist_item_too_long": "Nazwa czynności jest za długa.",
-    "checklist_too_long": "Lista czynności jest za długa (maks. 50)."
+    "checklist_too_long": "Lista czynności jest za długa (maks. 50).",
+    "employment_type_invalid": "Wybierz formę zatrudnienia z listy.",
+    "rate_type_invalid": "Wybierz typ stawki.",
+    "rate_required": "Podaj stawkę.",
+    "rate_invalid": "Stawka musi być liczbą całkowitą, nie mniejszą niż 0.",
+    "rate_too_large": "Stawka jest za wysoka.",
+    "qualification_item_required": "Kwalifikacja nie może być pusta.",
+    "qualification_item_too_long": "Nazwa kwalifikacji jest za długa.",
+    "qualifications_too_long": "Lista kwalifikacji jest za długa (maks. 30).",
+    "language_item_required": "Język nie może być pusty.",
+    "language_item_too_long": "Nazwa języka jest za długa.",
+    "languages_too_long": "Lista języków jest za długa (maks. 20).",
+    "doc_label_required": "Podaj nazwę dokumentu.",
+    "doc_label_too_long": "Nazwa dokumentu może mieć najwyżej 200 znaków.",
+    "expires_at_invalid": "Podaj poprawną datę (RRRR-MM-DD)."
   },
   "form": {
     "showPassword": "Pokaż hasło",
@@ -357,5 +376,68 @@
       "confirmNo": "Nie usuwaj"
     },
     "notFound": "Nie znaleziono usługi."
+  },
+  "employees": {
+    "title": "Pracownicy",
+    "intro": "Kartoteki osób pracujących w firmie – forma zatrudnienia, stawka, kwalifikacje.",
+    "new": "Nowy pracownik",
+    "empty": "Nie masz jeszcze żadnych pracowników.",
+    "inactiveBadge": "(nieaktywny)",
+    "employmentType": {
+      "umowa_o_prace": "Umowa o pracę",
+      "zlecenie": "Umowa zlecenie",
+      "b2b": "B2B",
+      "inne": "Inne"
+    },
+    "rateType": {
+      "hourly": "Stawka godzinowa",
+      "piece": "Stawka akordowa"
+    },
+    "form": {
+      "fullName": "Imię i nazwisko",
+      "employmentType": "Forma zatrudnienia",
+      "rateType": "Typ stawki",
+      "rateHourly": "Stawka godzinowa (zł/h)",
+      "ratePiece": "Stawka akordowa (zł)",
+      "qualifications": "Kwalifikacje",
+      "qualificationItem": "Kwalifikacja",
+      "qualificationsAdd": "Dodaj kwalifikację",
+      "qualificationsEmpty": "Brak kwalifikacji na liście.",
+      "languages": "Znajomość języków",
+      "languageItem": "Język",
+      "languagesAdd": "Dodaj język",
+      "languagesEmpty": "Brak języków na liście.",
+      "listRemove": "Usuń",
+      "phone": "Telefon",
+      "email": "E-mail",
+      "active": "Zatrudniony (aktywny)",
+      "notes": "Notatki",
+      "save": "Zapisz",
+      "saveNew": "Dodaj pracownika",
+      "saved": "Zmiany zapisane."
+    },
+    "delete": {
+      "button": "Usuń pracownika",
+      "confirm": "Usunąć tego pracownika? Tej operacji nie można odwrócić. Dokumenty pracownika też zostaną usunięte.",
+      "confirmYes": "Tak, usuń",
+      "confirmNo": "Nie usuwaj"
+    },
+    "documents": {
+      "heading": "Dokumenty",
+      "intro": "Badania lekarskie, szkolenia BHP, zezwolenia na pracę – z terminem ważności.",
+      "empty": "Brak dokumentów.",
+      "new": "Dodaj dokument",
+      "label": "Nazwa dokumentu",
+      "expiresAt": "Termin ważności",
+      "expires": "Ważny do:",
+      "expired": "termin minął",
+      "notes": "Notatki",
+      "save": "Zapisz dokument",
+      "cancel": "Anuluj",
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "deleteConfirm": "Usunąć ten dokument?"
+    },
+    "notFound": "Nie znaleziono pracownika."
   }
 }

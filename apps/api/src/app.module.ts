@@ -14,6 +14,8 @@ import { SessionStore } from "./auth/session.store.js";
 import { ClientsController } from "./clients/clients.controller.js";
 import { ClientsService } from "./clients/clients.service.js";
 import { APP_CONFIG, type AppConfig } from "./config/config.js";
+import { EmployeesController } from "./employees/employees.controller.js";
+import { EmployeesService } from "./employees/employees.service.js";
 import { HealthController } from "./health/health.controller.js";
 import { DatabaseService } from "./infra/database.service.js";
 import { ValkeyService } from "./infra/valkey.service.js";
@@ -34,6 +36,7 @@ export class AppModule {
         MfaController,
         ClientsController,
         ServicesController,
+        EmployeesController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -49,6 +52,7 @@ export class AppModule {
         AuthService,
         ClientsService,
         ServicesService,
+        EmployeesService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

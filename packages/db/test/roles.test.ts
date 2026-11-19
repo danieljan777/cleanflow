@@ -45,6 +45,8 @@ async function appTablePrivileges(): Promise<{ table_name: string; privileges: s
 const EXPECTED_PRIVILEGES = [
   "client_sites",
   "clients",
+  "employee_documents",
+  "employees",
   "memberships",
   "services",
   "tenants",

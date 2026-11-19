@@ -10,6 +10,16 @@ export {
 } from "./clients.js";
 export { SERVICE_UNITS, serviceSchema, type ServiceInput, type ServiceUnit } from "./services.js";
 export {
+  EMPLOYMENT_TYPES,
+  employeeDocumentSchema,
+  employeeSchema,
+  RATE_TYPES,
+  type EmployeeDocumentInput,
+  type EmployeeInput,
+  type EmploymentType,
+  type RateType,
+} from "./employees.js";
+export {
   changePasswordSchema,
   fieldErrors,
   LEGAL_DOCUMENTS,
