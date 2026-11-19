@@ -558,5 +558,17 @@
       "terms": "Regulamin",
       "privacy": "Polityka prywatności"
     }
+  },
+  "calendar": {
+    "title": "Kalendarz",
+    "prevWeek": "← Poprzedni tydzień",
+    "today": "Dziś",
+    "nextWeek": "Następny tydzień →",
+    "newJob": "Nowe zlecenie",
+    "emptyDay": "Brak zleceń.",
+    "unassigned": "Nieprzypisany",
+    "unknownEmployee": "Nieznany pracownik",
+    "unscheduledTitle": "Bez terminu",
+    "unscheduledEmpty": "Wszystkie zlecenia mają termin."
   }
 }
