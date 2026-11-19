@@ -25,6 +25,8 @@
   --shadow-card-hover: 0 2px 4px rgba(22, 33, 30, 0.07), 0 16px 32px -8px rgba(22, 33, 30, 0.22);
   --font-sans: var(--font-atkinson), "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  /* Tylko wielkie nagłówki landingu (klasa `font-display`) – patrz layout.tsx. */
+  --font-display: var(--font-plus-jakarta), var(--font-atkinson), sans-serif;
 }
 
 html {

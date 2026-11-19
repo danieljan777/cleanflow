@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible, IBM_Plex_Mono } from "next/font/google";
+import { Atkinson_Hyperlegible, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -17,6 +17,17 @@ const plexMono = IBM_Plex_Mono({
   subsets: ["latin", "latin-ext"],
   weight: ["400", "500"],
   variable: "--font-plex-mono",
+  display: "swap",
+});
+/**
+ * TYLKO do wielkich nagłówków landingu (klasa `font-display`, patrz globals.css) – Atkinson
+ * Hyperlegible jest celowo zoptymalizowany pod czytelność DROBNEGO tekstu (formularze, tabele)
+ * i przy rozmiarach 40px+ wygląda ciężko/blokowo. Reszta aplikacji zostaje na Atkinsonie.
+ */
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: ["700", "800"],
+  variable: "--font-plus-jakarta",
   display: "swap",
 });
 
@@ -39,7 +50,10 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   return (
-    <html lang={locale} className={`${atkinson.variable} ${plexMono.variable}`}>
+    <html
+      lang={locale}
+      className={`${atkinson.variable} ${plexMono.variable} ${plusJakarta.variable}`}
+    >
       <body className="min-h-dvh font-sans antialiased">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
