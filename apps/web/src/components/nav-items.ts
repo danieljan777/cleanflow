@@ -4,6 +4,7 @@ export const NAV_ITEMS = [
   { key: "calendar", href: null },
   { key: "jobs", href: null },
   { key: "clients", href: "/klienci" },
+  { key: "services", href: "/uslugi" },
   { key: "invoices", href: null },
   { key: "settings", href: null },
 ] as const;

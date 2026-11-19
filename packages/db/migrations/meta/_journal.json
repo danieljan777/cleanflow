@@ -71,6 +71,20 @@
       "when": 1795036157460,
       "tag": "0009_clients_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795040041739,
+      "tag": "0010_services",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795040053241,
+      "tag": "0011_services_rls",
+      "breakpoints": true
     }
   ]
 }

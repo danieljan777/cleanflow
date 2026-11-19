@@ -24,7 +24,8 @@
     "jobs": "Zlecenia",
     "clients": "Klienci",
     "invoices": "Faktury",
-    "settings": "Ustawienia"
+    "settings": "Ustawienia",
+    "services": "Katalog usług"
   },
   "dashboard": {
     "title": "Pulpit",
@@ -66,6 +67,9 @@
     "clients": {
       "not_found": "Nie znaleziono klienta.",
       "site_not_found": "Nie znaleziono obiektu."
+    },
+    "services": {
+      "not_found": "Nie znaleziono usługi."
     }
   },
   "fieldErrors": {
@@ -97,7 +101,16 @@
     "label_too_long": "Nazwa obiektu może mieć najwyżej 200 znaków.",
     "address_required": "Podaj adres.",
     "address_too_long": "Adres może mieć najwyżej 500 znaków.",
-    "access_notes_too_long": "Instrukcja dostępu może mieć najwyżej 2000 znaków."
+    "access_notes_too_long": "Instrukcja dostępu może mieć najwyżej 2000 znaków.",
+    "unit_invalid": "Wybierz jednostkę z listy.",
+    "base_price_required": "Podaj cenę bazową.",
+    "base_price_invalid": "Cena musi być liczbą całkowitą, nie mniejszą niż 0.",
+    "base_price_too_large": "Cena jest za wysoka.",
+    "norm_minutes_invalid": "Norma czasowa musi być liczbą całkowitą większą od 0.",
+    "norm_minutes_too_large": "Norma czasowa jest za duża.",
+    "checklist_item_required": "Czynność nie może być pusta.",
+    "checklist_item_too_long": "Nazwa czynności jest za długa.",
+    "checklist_too_long": "Lista czynności jest za długa (maks. 50)."
   },
   "form": {
     "showPassword": "Pokaż hasło",
@@ -306,5 +319,43 @@
       "deleteConfirm": "Usunąć ten obiekt?"
     },
     "notFound": "Nie znaleziono klienta."
+  },
+  "services": {
+    "title": "Katalog usług",
+    "intro": "Usługi, które oferujesz klientom – cena, jednostka i domyślna lista czynności.",
+    "new": "Nowa usługa",
+    "empty": "Nie masz jeszcze żadnych usług w katalogu.",
+    "table": {
+      "name": "Nazwa",
+      "price": "Cena",
+      "unit": "Jednostka"
+    },
+    "unit": {
+      "m2": "m²",
+      "godzina": "godzina",
+      "sztuka": "sztuka",
+      "okno": "okno"
+    },
+    "form": {
+      "name": "Nazwa usługi",
+      "unit": "Jednostka",
+      "basePrice": "Cena bazowa (zł)",
+      "normMinutes": "Norma czasowa (minuty)",
+      "checklist": "Domyślna lista czynności",
+      "checklistItem": "Czynność",
+      "checklistAdd": "Dodaj czynność",
+      "checklistRemove": "Usuń",
+      "checklistEmpty": "Brak czynności na liście.",
+      "save": "Zapisz",
+      "saveNew": "Dodaj usługę",
+      "saved": "Zmiany zapisane."
+    },
+    "delete": {
+      "button": "Usuń usługę",
+      "confirm": "Usunąć tę usługę z katalogu? Tej operacji nie można odwrócić.",
+      "confirmYes": "Tak, usuń",
+      "confirmNo": "Nie usuwaj"
+    },
+    "notFound": "Nie znaleziono usługi."
   }
 }

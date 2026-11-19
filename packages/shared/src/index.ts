@@ -8,6 +8,7 @@ export {
   type ClientKind,
   type ClientSiteInput,
 } from "./clients.js";
+export { SERVICE_UNITS, serviceSchema, type ServiceInput, type ServiceUnit } from "./services.js";
 export {
   changePasswordSchema,
   fieldErrors,

@@ -4,6 +4,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -176,5 +177,41 @@ export const clientSites = pgTable(
     }).onDelete("cascade"),
     check("client_sites_label_length", sql`length(btrim(label)) between 1 and 200`),
     check("client_sites_address_length", sql`length(btrim(address)) between 1 and 500`),
+  ],
+);
+
+export const SERVICE_UNITS = ["m2", "godzina", "sztuka", "okno"] as const;
+export type ServiceUnit = (typeof SERVICE_UNITS)[number];
+
+/**
+ * Usługa z katalogu firmy (Etap 2, krok 3). Cena w groszach (liczba całkowita) – unika
+ * błędów zaokrągleń zmiennoprzecinkowych; przeliczenie zł↔grosze robi warstwa formularza.
+ * Norma czasowa w minutach jest opcjonalna (nie każda usługa ma ustaloną normę na start).
+ */
+export const services = pgTable(
+  "services",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    unit: text("unit", { enum: SERVICE_UNITS }).notNull(),
+    basePriceCents: integer("base_price_cents").notNull(),
+    normMinutes: integer("norm_minutes"),
+    /** Domyślna checklista czynności – kolejność ma znaczenie, kopiowana do zlecenia (Faza 1). */
+    defaultChecklist: text("default_checklist")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("services_tenant_id_idx").on(t.tenantId),
+    check("services_unit_valid", sql`unit in (${sqlList(SERVICE_UNITS)})`),
+    check("services_name_length", sql`length(btrim(name)) between 1 and 200`),
+    check("services_base_price_nonnegative", sql`base_price_cents >= 0`),
+    check("services_norm_minutes_positive", sql`norm_minutes is null or norm_minutes > 0`),
   ],
 );

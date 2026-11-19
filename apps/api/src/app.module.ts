@@ -18,6 +18,8 @@ import { HealthController } from "./health/health.controller.js";
 import { DatabaseService } from "./infra/database.service.js";
 import { ValkeyService } from "./infra/valkey.service.js";
 import { MailService } from "./mail/mail.service.js";
+import { ServicesController } from "./services/services.controller.js";
+import { ServicesService } from "./services/services.service.js";
 
 @Module({})
 export class AppModule {
@@ -26,7 +28,13 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      controllers: [HealthController, AuthController, MfaController, ClientsController],
+      controllers: [
+        HealthController,
+        AuthController,
+        MfaController,
+        ClientsController,
+        ServicesController,
+      ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DatabaseService,
@@ -40,6 +48,7 @@ export class AppModule {
         MfaChallengeStore,
         AuthService,
         ClientsService,
+        ServicesService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: AuthGuard },
