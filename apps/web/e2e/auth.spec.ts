@@ -47,9 +47,15 @@ test.describe("ochrona stron", () => {
     await expect(formAlert(page)).toHaveText("Zaloguj się, aby kontynuować.");
   });
 
-  test("bez sesji: pulpit → /logowanie (bez zbędnego ?dalej=/)", async ({ page }) => {
+  test("bez sesji: pulpit → /logowanie z powrotem na /pulpit", async ({ page }) => {
+    await page.goto("/pulpit");
+    await expect(page).toHaveURL("/logowanie?dalej=%2Fpulpit");
+  });
+
+  test("bez sesji: / pokazuje publiczny landing (nie przekierowuje)", async ({ page }) => {
     await page.goto("/");
-    await expect(page).toHaveURL("/logowanie");
+    await expect(page).toHaveURL("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Sprzątanie bez chaosu");
   });
 
   test("z sesją: / przekierowuje od razu na /pulpit", async ({ page }) => {
@@ -64,8 +70,8 @@ test.describe("ochrona stron", () => {
     await context.addCookies([
       { name: "cf_session", value: "x".repeat(43), domain: "127.0.0.1", path: "/" },
     ]);
-    await page.goto("/");
-    await expect(page).toHaveURL("/logowanie");
+    await page.goto("/pulpit");
+    await expect(page).toHaveURL("/logowanie?dalej=%2Fpulpit");
   });
 
   test("po zalogowaniu wraca na stronę z ?dalej=", async ({ page }) => {
@@ -194,8 +200,8 @@ test.describe("logowanie z 2FA", () => {
     await page.getByLabel("Kod").fill("000000");
     await page.getByRole("button", { name: "Potwierdź" }).click();
     await expect(formAlert(page)).toHaveText("Nieprawidłowy lub już użyty kod.");
-    await page.goto("/");
-    await expect(page).toHaveURL("/logowanie");
+    await page.goto("/pulpit");
+    await expect(page).toHaveURL("/logowanie?dalej=%2Fpulpit");
   });
 });
 
@@ -329,8 +335,8 @@ test.describe("sesja", () => {
     // replace(): „wstecz” prowadzi do strony SPRZED pulpitu, nie do pulpitu.
     await page.goBack();
     await expect(page).toHaveURL("/regulamin");
-    await page.goto("/");
-    await expect(page).toHaveURL("/logowanie");
+    await page.goto("/pulpit");
+    await expect(page).toHaveURL("/logowanie?dalej=%2Fpulpit");
   });
 
   test("księgowa w dwóch firmach przełącza firmę", async ({ page }) => {
@@ -349,7 +355,7 @@ test.describe("sesja", () => {
 });
 
 test.describe("dostępność ekranów konta (axe-core, WCAG 2.1 AA)", () => {
-  for (const path of ["/logowanie", "/rejestracja", "/nie-pamietam-hasla", "/regulamin"]) {
+  for (const path of ["/", "/logowanie", "/rejestracja", "/nie-pamietam-hasla", "/regulamin"]) {
     test(`${path}: brak poważnych naruszeń`, async ({ page }) => {
       await page.goto(path);
       expect(await axeSerious(page)).toEqual([]);

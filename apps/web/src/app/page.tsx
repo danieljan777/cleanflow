@@ -1,12 +1,20 @@
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
-import { requireSession } from "@/lib/session";
+import { getOptionalSession } from "@/lib/session";
+import { Landing } from "./landing";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("landing");
+  return { title: t("metaTitle") };
+}
 
 /**
- * Tymczasowy „pomost” na czas Kroku B (przed dodaniem publicznego landingu w Kroku C).
- * Zalogowany → pulpit. Niezalogowany → logowanie (requireSession robi to samo, co wcześniej
- * robił pulpit pod tym adresem – zachowuje DOKŁADNIE stare zachowanie dla anonimowych).
+ * Publiczna strona główna (Krok C). Zalogowany → prosto na pulpit (bez pokazywania landingu
+ * komuś, kto już ma konto). Anonimowy → marketingowa strona główna.
  */
 export default async function RootPage() {
-  await requireSession();
-  redirect("/pulpit");
+  const session = await getOptionalSession();
+  if (session) redirect("/pulpit");
+  return <Landing />;
 }

@@ -1,5 +1,6 @@
 /** Strony dostępne bez logowania. Wszystko inne wymaga sesji (domyślnie chronione). */
 export const PUBLIC_PATHS = [
+  "/",
   "/logowanie",
   "/rejestracja",
   "/nie-pamietam-hasla",

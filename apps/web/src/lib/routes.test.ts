@@ -17,17 +17,29 @@ describe("proxy – pierwsza warstwa ochrony stron", () => {
     );
   });
 
+  it("pulpit (przeniesiony z /) nadal wymaga sesji", () => {
+    const res = proxy(req("/pulpit"));
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/logowanie?dalej=%2Fpulpit");
+  });
+
   it.each(["cf_session=abc", "__Host-cf_session=abc"])(
     "z ciasteczkiem %s → przepuszcza (z CSP)",
     (c) => {
-      const res = proxy(req("/", c));
+      const res = proxy(req("/zlecenia", c));
       expect(res.headers.get("location")).toBeNull();
       expect(res.headers.get("content-security-policy")).toContain("'nonce-");
     },
   );
 
+  it("strona główna jest publiczna – bez ciasteczka też przepuszcza (landing)", () => {
+    const res = proxy(req("/"));
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("content-security-policy")).toContain("'nonce-");
+  });
+
   it("inne ciasteczko o podobnej nazwie nie wystarcza", () => {
-    expect(proxy(req("/", "cf_session_x=1; xcf_session=1")).status).toBe(307);
+    expect(proxy(req("/zlecenia", "cf_session_x=1; xcf_session=1")).status).toBe(307);
   });
 
   it.each(["/logowanie", "/rejestracja", "/nie-pamietam-hasla", "/ustaw-haslo", "/regulamin"])(
@@ -43,7 +55,8 @@ describe("isPublicPath / loginUrl", () => {
     expect(isPublicPath("/logowanie")).toBe(true);
     expect(isPublicPath("/logowanie/x")).toBe(true);
     expect(isPublicPath("/logowanie-admin")).toBe(false);
-    expect(isPublicPath("/")).toBe(false);
+    expect(isPublicPath("/")).toBe(true);
+    expect(isPublicPath("/pulpit")).toBe(false);
   });
 
   it("pulpit bez ?dalej=, inne strony z zakodowaną ścieżką", () => {

@@ -500,5 +500,63 @@
       "confirmNo": "Nie usuwaj"
     },
     "notFound": "Nie znaleziono zlecenia."
+  },
+  "landing": {
+    "metaTitle": "CleanFlow – CRM dla firm sprzątających",
+    "brand": "CleanFlow",
+    "nav": {
+      "login": "Zaloguj się",
+      "signup": "Załóż konto"
+    },
+    "hero": {
+      "title": "Sprzątanie bez chaosu w karteczkach i Excelu",
+      "subtitle": "CRM dla firm sprzątających: klienci, usługi, pracownicy i zlecenia w jednym miejscu – zamiast rozsypanych notatek i osobnych arkuszy.",
+      "ctaPrimary": "Zacznij za darmo",
+      "ctaSecondary": "Mam już konto",
+      "bullet1": "Bezpłatnie w okresie testowym",
+      "bullet2": "Działa w przeglądarce – bez instalacji",
+      "bullet3": "Dane Twojej firmy widzisz tylko Ty"
+    },
+    "preview": {
+      "ref": "ZLC/2026/014",
+      "title": "Sprzątanie biura",
+      "client": "Klient przykładowy · ul. Przykładowa 1",
+      "status": "W realizacji",
+      "item1": "Odkurzenie i mycie podłóg",
+      "item2": "Mycie okien",
+      "item3": "Wyniesienie śmieci",
+      "price": "480,00 zł"
+    },
+    "features": {
+      "title": "Wszystko, czego potrzebujesz do prowadzenia ekipy",
+      "subtitle": "Bez zbędnych funkcji i skomplikowanych menu.",
+      "clients": {
+        "title": "Kartoteka klientów i obiektów",
+        "text": "Dane klientów i adresy obiektów sprzątania w jednym miejscu, z notatkami dostępu."
+      },
+      "services": {
+        "title": "Katalog usług z cennikiem",
+        "text": "Cena za m², godzinę, sztukę lub okno, norma czasowa i lista czynności do wykonania."
+      },
+      "employees": {
+        "title": "Kartoteki pracowników",
+        "text": "Stawki, kwalifikacje i dokumenty z terminem ważności – z przypomnieniem, gdy się kończy."
+      },
+      "jobs": {
+        "title": "Zlecenia ze statusami i checklistą",
+        "text": "Od zgłoszenia po rozliczenie, z odhaczanymi czynnościami na miejscu u klienta."
+      }
+    },
+    "how": {
+      "title": "Jak to działa?",
+      "step1": "Dodaj klientów i usługi z cennikiem",
+      "step2": "Utwórz zlecenie – wybierz klienta, pracownika i usługę",
+      "step3": "Odhaczaj czynności i śledź status aż po rozliczenie",
+      "cta": "Załóż darmowe konto"
+    },
+    "footer": {
+      "terms": "Regulamin",
+      "privacy": "Polityka prywatności"
+    }
   }
 }

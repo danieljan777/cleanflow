@@ -37,3 +37,14 @@ export const requireSession = cache(async (): Promise<SessionView> => {
   if (!res.ok) throw new Error(`GET /auth/me: ${String(res.status)}`);
   return (await res.json()) as SessionView;
 });
+
+/**
+ * Sesja bieżącego użytkownika albo `null` – BEZ przekierowania. Do stron publicznych (np.
+ * strona główna), które pokazują co innego zalogowanym (pulpit) niż anonimowym (landing).
+ */
+export const getOptionalSession = cache(async (): Promise<SessionView | null> => {
+  const res = await apiServerFetch("/auth/me");
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`GET /auth/me: ${String(res.status)}`);
+  return (await res.json()) as SessionView;
+});
