@@ -490,6 +490,11 @@
     "new": "Nowe zlecenie",
     "empty": "Nie masz jeszcze żadnych zleceń.",
     "notScheduled": "brak terminu",
+    "today": "Dziś",
+    "tomorrow": "Jutro",
+    "unassigned": "Nieprzypisane",
+    "sectionOpen": "Do zrobienia",
+    "sectionDone": "Zrealizowane",
     "status": {
       "nowe": "Nowe",
       "zaplanowane": "Zaplanowane",
