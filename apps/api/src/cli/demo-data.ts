@@ -172,7 +172,9 @@ const SERVICES = [
 /**
  * Rozkład zleceń wokół „dziś”: kilka zakończonych z ostatnich dni (przychód miesiąca), dzisiejsze
  * w różnych statusach (pasek dnia na pulpicie), przyszłe tygodnie (kalendarz), jedno nieobsadzone
- * i jedno bez terminu (alerty i sekcja „Bez terminu”).
+ * i jedno bez terminu (alerty i sekcja „Bez terminu”). Czas trwania zlecenia z terminem to norma
+ * czasowa jego usługi (jak „Zastosuj z usługi” w UI). Jedna CELOWA kolizja ekip: Katarzyna Nowak
+ * ma jutro 07:00–08:30 (biuro) i 08:00–08:20 (okna) – demo od razu pokazuje ostrzeżenie.
  */
 const JOBS: readonly DemoJob[] = [
   {
@@ -238,6 +240,14 @@ const JOBS: readonly DemoJob[] = [
     when: { day: 1, hh: 7 },
     status: "zaplanowane",
     price: 120000,
+  },
+  {
+    client: 5,
+    service: 1,
+    employee: 0,
+    when: { day: 1, hh: 8 },
+    status: "zaplanowane",
+    price: 25000,
   },
   {
     client: 2,
@@ -367,6 +377,8 @@ export async function seedDemoData(
       scheduledAt: j.when
         ? warsawInstant(shiftDay(today, j.when.day), j.when.hh, j.when.mm ?? 0)
         : undefined,
+      // Czas trwania tylko przy terminie (bez terminu nie ma przedziału); domyślnie norma usługi.
+      durationMinutes: j.when ? at(SERVICES, j.service).normMinutes : undefined,
       priceCents: j.price,
       checklist: at(SERVICES, j.service).defaultChecklist.map((label) => ({
         label,
