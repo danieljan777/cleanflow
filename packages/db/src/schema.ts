@@ -348,6 +348,12 @@ export const jobs = pgTable(
     serviceId: uuid("service_id"),
     status: text("status", { enum: JOB_STATUSES }).notNull().default("nowe"),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    /**
+     * Czas trwania w minutach – razem z `scheduledAt` tworzy przedział [start, start + czas),
+     * z którego liczone będą kolizje ekip (Etap 2, krok 8). Opcjonalny: zlecenie bez czasu
+     * trwania nie bierze udziału w wykrywaniu kolizji (jak `services.normMinutes`).
+     */
+    durationMinutes: integer("duration_minutes"),
     priceCents: integer("price_cents").notNull(),
     /** Skopiowana z usługi przy tworzeniu, potem edytowana niezależnie – odhaczana w aplikacji. */
     checklist: jsonb("checklist")
@@ -368,5 +374,6 @@ export const jobs = pgTable(
     }).onDelete("cascade"),
     check("jobs_status_valid", sql`status in (${sqlList(JOB_STATUSES)})`),
     check("jobs_price_nonnegative", sql`price_cents >= 0`),
+    check("jobs_duration_minutes_positive", sql`duration_minutes is null or duration_minutes > 0`),
   ],
 );

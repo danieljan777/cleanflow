@@ -60,14 +60,15 @@ afterAll(async () => {
 async function createJob(
   tenantId: string,
   clientId: string,
-  fields: { status?: string; priceCents?: number } = {},
+  fields: { status?: string; priceCents?: number; durationMinutes?: number } = {},
 ): Promise<string> {
   const id = randomUUID();
   await withTenant(app, tenantId, (tx) =>
     tx.execute(sql`
-      insert into jobs (id, tenant_id, client_id, status, price_cents)
+      insert into jobs (id, tenant_id, client_id, status, price_cents, duration_minutes)
       values (
-        ${id}, ${tenantId}, ${clientId}, ${fields.status ?? "nowe"}, ${fields.priceCents ?? 10000}
+        ${id}, ${tenantId}, ${clientId}, ${fields.status ?? "nowe"}, ${fields.priceCents ?? 10000},
+        ${fields.durationMinutes ?? null}
       )
     `),
   );
@@ -138,6 +139,34 @@ describe("ograniczenia danych (CHECK i złożony FK)", () => {
       CHECK_VIOLATION,
       "jobs_price_nonnegative",
     );
+  });
+
+  it("czas trwania: NULL i dodatnia liczba minut przyjęte", async () => {
+    const without = await createJob(ids.A, ids.clientA);
+    const withDuration = await createJob(ids.A, ids.clientA, { durationMinutes: 90 });
+    const rows = await withTenant(
+      app,
+      ids.A,
+      async (tx) =>
+        (
+          await tx.execute<{ id: string; duration_minutes: number | null }>(
+            sql`select id, duration_minutes from jobs where id in (${without}, ${withDuration})`,
+          )
+        ).rows,
+    );
+    const byId = new Map(rows.map((r) => [r.id, r.duration_minutes]));
+    expect(byId.get(without)).toBeNull();
+    expect(byId.get(withDuration)).toBe(90);
+  });
+
+  it("czas trwania: zero i wartość ujemna – odrzucone", async () => {
+    for (const durationMinutes of [0, -15]) {
+      await expectDrizzleError(
+        createJob(ids.A, ids.clientA, { durationMinutes }),
+        CHECK_VIOLATION,
+        "jobs_duration_minutes_positive",
+      );
+    }
   });
 
   it("firma B nie utworzy zlecenia dla klienta firmy A (złożony FK + RLS)", async () => {

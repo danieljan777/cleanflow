@@ -1,0 +1,2 @@
+ALTER TABLE "jobs" ADD COLUMN "duration_minutes" integer;--> statement-breakpoint
+ALTER TABLE "jobs" ADD CONSTRAINT "jobs_duration_minutes_positive" CHECK (duration_minutes is null or duration_minutes > 0);
