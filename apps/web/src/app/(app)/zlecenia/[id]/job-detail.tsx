@@ -13,7 +13,7 @@ import {
   useErrorMessages,
   validate,
 } from "@/lib/form";
-import { groszeToZloty, zlotyToGrosze } from "@/lib/money";
+import { groszeToZloty, parseOptionalInt, zlotyToGrosze } from "@/lib/money";
 import {
   datetimeLocalToIso,
   isoToDatetimeLocal,
@@ -33,6 +33,7 @@ export interface JobDetailData {
   serviceId: string | null;
   status: string;
   scheduledAt: string | null;
+  durationMinutes: number | null;
   priceCents: number;
   checklist: JobChecklistItem[];
   notes: string | null;
@@ -77,6 +78,9 @@ function EditJobForm({
   const [serviceId, setServiceId] = useState(job.serviceId ?? "");
   const [status, setStatus] = useState(job.status);
   const [priceZl, setPriceZl] = useState(groszeToZloty(job.priceCents));
+  const [durationMin, setDurationMin] = useState(
+    job.durationMinutes === null ? "" : String(job.durationMinutes),
+  );
   const [checklist, setChecklist] = useState<JobChecklistItem[]>(job.checklist);
   const [pending, setPending] = useState(false);
   const [done, setDone] = useState(false);
@@ -85,6 +89,8 @@ function EditJobForm({
 
   function applyService(service: JobServiceOption) {
     setPriceZl(groszeToZloty(service.basePriceCents));
+    // Usługa bez normy nie kasuje czasu wpisanego ręcznie.
+    if (service.normMinutes !== null) setDurationMin(String(service.normMinutes));
     setChecklist(service.defaultChecklist.map((label) => ({ label, done: false })));
   }
 
@@ -99,6 +105,7 @@ function EditJobForm({
       serviceId,
       status,
       scheduledAt: datetimeLocalToIso(f.get("scheduledAt")),
+      durationMinutes: parseOptionalInt(f.get("duration")),
       priceCents: zlotyToGrosze(f.get("price")),
       checklist,
       notes: f.get("notes"),
@@ -148,6 +155,7 @@ function EditJobForm({
         status={status}
         onStatusChange={setStatus}
         defaultScheduledAt={isoToDatetimeLocal(job.scheduledAt)}
+        defaultDurationMin={durationMin}
         defaultPriceZl={priceZl}
         defaultNotes={job.notes ?? ""}
         checklist={checklist}

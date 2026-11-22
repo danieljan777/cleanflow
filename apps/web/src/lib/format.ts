@@ -42,3 +42,23 @@ const dateInSentence = new Intl.DateTimeFormat("pl-PL", {
   year: "numeric",
 });
 export const formatDateInSentence = (d: Date | string) => dateInSentence.format(new Date(d));
+
+const timeOnly = new Intl.DateTimeFormat("pl-PL", {
+  timeZone: TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/**
+ * Godzina rozpoczęcia albo – gdy znany jest czas trwania – zakres „10:00–11:30”.
+ * Koniec = start + minuty na osi UTC (nie na zegarze ściennym), więc zlecenie przechodzące
+ * przez zmianę czasu ma poprawny koniec. Brak lub niepoprawny czas trwania → sama godzina startu.
+ */
+export function formatTimeRange(startIso: string, durationMinutes: number | null): string {
+  const start = new Date(startIso);
+  const from = timeOnly.format(start);
+  if (durationMinutes === null || !Number.isFinite(durationMinutes) || durationMinutes <= 0) {
+    return from;
+  }
+  return `${from}–${timeOnly.format(new Date(start.getTime() + durationMinutes * 60_000))}`;
+}

@@ -13,7 +13,7 @@ import {
   useErrorMessages,
   validate,
 } from "@/lib/form";
-import { groszeToZloty, zlotyToGrosze } from "@/lib/money";
+import { groszeToZloty, parseOptionalInt, zlotyToGrosze } from "@/lib/money";
 import {
   datetimeLocalToIso,
   type JobChecklistItem,
@@ -41,6 +41,7 @@ export function NewJobForm({
   const [serviceId, setServiceId] = useState("");
   const [status, setStatus] = useState("nowe");
   const [priceZl, setPriceZl] = useState("");
+  const [durationMin, setDurationMin] = useState("");
   const [checklist, setChecklist] = useState<JobChecklistItem[]>([]);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
@@ -48,6 +49,8 @@ export function NewJobForm({
 
   function applyService(service: JobServiceOption) {
     setPriceZl(groszeToZloty(service.basePriceCents));
+    // Usługa bez normy nie kasuje czasu wpisanego ręcznie.
+    if (service.normMinutes !== null) setDurationMin(String(service.normMinutes));
     setChecklist(service.defaultChecklist.map((label) => ({ label, done: false })));
   }
 
@@ -62,6 +65,7 @@ export function NewJobForm({
       serviceId,
       status,
       scheduledAt: datetimeLocalToIso(f.get("scheduledAt")),
+      durationMinutes: parseOptionalInt(f.get("duration")),
       priceCents: zlotyToGrosze(f.get("price")),
       checklist,
       notes: f.get("notes"),
@@ -106,6 +110,7 @@ export function NewJobForm({
         onApplyService={applyService}
         status={status}
         onStatusChange={setStatus}
+        defaultDurationMin={durationMin}
         defaultPriceZl={priceZl}
         checklist={checklist}
         onChecklistChange={setChecklist}

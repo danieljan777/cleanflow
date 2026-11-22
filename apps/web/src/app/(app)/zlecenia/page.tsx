@@ -5,7 +5,7 @@ import type { JobStatus } from "@cleanflow/shared";
 import { TIME_ZONE } from "@/i18n/config";
 import { apiServerFetch } from "@/lib/api-server";
 import { addDays, dateKey, todayKey } from "@/lib/calendar";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatTimeRange } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 
 interface Job {
@@ -14,6 +14,7 @@ interface Job {
   employeeId: string | null;
   status: JobStatus;
   scheduledAt: string | null;
+  durationMinutes: number | null;
   priceCents: number;
 }
 
@@ -40,11 +41,6 @@ const DAY_FORMAT = new Intl.DateTimeFormat("pl-PL", {
   weekday: "short",
   day: "numeric",
   month: "short",
-});
-const TIME_FORMAT = new Intl.DateTimeFormat("pl-PL", {
-  timeZone: TIME_ZONE,
-  hour: "2-digit",
-  minute: "2-digit",
 });
 
 /** Rosnąco po terminie; zlecenia bez terminu na końcu. */
@@ -85,7 +81,11 @@ export default async function JobsPage() {
     const at = new Date(j.scheduledAt);
     const day =
       key === today ? t("today") : key === tomorrow ? t("tomorrow") : DAY_FORMAT.format(at);
-    return { day, time: TIME_FORMAT.format(at), emphasis: key === today };
+    return {
+      day,
+      time: formatTimeRange(j.scheduledAt, j.durationMinutes),
+      emphasis: key === today,
+    };
   };
 
   const section = (id: string, title: string, list: Job[], showUnassigned: boolean) =>

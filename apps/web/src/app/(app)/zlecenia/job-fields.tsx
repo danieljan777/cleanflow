@@ -18,6 +18,7 @@ export interface JobServiceOption {
   id: string;
   name: string;
   basePriceCents: number;
+  normMinutes: number | null;
   defaultChecklist: string[];
 }
 
@@ -99,6 +100,7 @@ export function JobFields({
   status,
   onStatusChange,
   defaultScheduledAt,
+  defaultDurationMin,
   defaultPriceZl,
   defaultNotes,
   checklist,
@@ -118,6 +120,7 @@ export function JobFields({
   status: string;
   onStatusChange: (v: string) => void;
   defaultScheduledAt?: string;
+  defaultDurationMin?: string;
   defaultPriceZl?: string;
   defaultNotes?: string;
   checklist: JobChecklistItem[];
@@ -227,6 +230,21 @@ export function JobFields({
         optional
         defaultValue={defaultScheduledAt}
         error={errors.scheduledAt}
+      />
+      {/* `key`: pole niekontrolowane po ręcznej edycji ignoruje zmianę defaultValue – bez klucza
+          „Zastosuj z usługi” nie nadpisałoby wpisanej wcześniej wartości. */}
+      <TextField
+        key={`duration-${defaultDurationMin ?? ""}`}
+        name="duration"
+        type="number"
+        step="1"
+        min="1"
+        max="1440"
+        inputMode="numeric"
+        label={t("duration")}
+        optional
+        defaultValue={defaultDurationMin}
+        error={errors.durationMinutes}
       />
       <TextField
         name="price"

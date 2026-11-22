@@ -60,6 +60,66 @@ test("usługa wypełnia cenę i checklistę jednym kliknięciem", async ({ page 
   await expect(page).toHaveURL(/\/zlecenia\/[0-9a-f-]+$/);
 });
 
+test("czas trwania: norma z usługi → zapis → zakres godzin na liście → wyczyszczenie", async ({
+  page,
+}) => {
+  const a = await createAccount("job-czas");
+  await loginViaApi(page, a);
+  await newClient(page, "Klient z czasem");
+
+  await page.goto("/uslugi/nowa");
+  await page.getByLabel("Nazwa usługi").fill("Sprzątanie z normą");
+  await page.getByLabel("Cena bazowa (zł)").fill("120");
+  await page.getByLabel("Norma czasowa (minuty)").fill("90");
+  await page.getByRole("button", { name: "Dodaj usługę" }).click();
+  await expect(page).toHaveURL(/\/uslugi\/[0-9a-f-]+$/);
+
+  await page.goto("/zlecenia/nowy");
+  await page.getByLabel("Klient").selectOption({ label: "Klient z czasem" });
+  await page.getByLabel(/Usługa/).selectOption({ label: "Sprzątanie z normą" });
+  // Wartość wpisana ręcznie przed „Zastosuj z usługi” musi zostać nadpisana normą usługi.
+  await page.getByLabel("Czas trwania (min)").fill("30");
+  await page.getByRole("button", { name: "Zastosuj z usługi" }).click();
+  await expect(page.getByLabel("Czas trwania (min)")).toHaveValue("90");
+
+  await page.getByLabel("Termin").fill("2027-06-01T10:00");
+  await page.getByRole("button", { name: "Dodaj zlecenie" }).click();
+  await expect(page).toHaveURL(/\/zlecenia\/[0-9a-f-]+$/);
+  const jobUrl = page.url();
+
+  await page.reload();
+  await expect(page.getByLabel("Czas trwania (min)")).toHaveValue("90");
+
+  await page.goto("/zlecenia");
+  await expect(page.getByText("10:00–11:30")).toBeVisible();
+
+  await page.goto(jobUrl);
+  await page.getByLabel("Czas trwania (min)").fill("");
+  await page.getByRole("button", { name: "Zapisz", exact: true }).click();
+  await expect(page.getByTestId("form-alert")).toContainText("Zmiany zapisane.");
+  await page.reload();
+  await expect(page.getByLabel("Czas trwania (min)")).toHaveValue("");
+
+  await page.goto("/zlecenia");
+  await expect(page.getByText("10:00–11:30")).toHaveCount(0);
+  await expect(page.getByText("10:00")).toBeVisible();
+});
+
+test("walidacja: czas trwania powyżej doby → błąd przy polu, brak wysyłki", async ({ page }) => {
+  const a = await createAccount("job-czas-walid");
+  await loginViaApi(page, a);
+  await newClient(page, "Klient walidacji czasu");
+  await page.goto("/zlecenia/nowy");
+  await page.getByLabel("Klient").selectOption({ label: "Klient walidacji czasu" });
+  await page.getByLabel("Cena (zł)").fill("100");
+  await page.getByLabel("Czas trwania (min)").fill("1441");
+  await page.getByRole("button", { name: "Dodaj zlecenie" }).click();
+  await expect(
+    page.getByText("Czas trwania może wynosić najwyżej 1440 minut (doba)."),
+  ).toBeVisible();
+  await expect(page).toHaveURL("/zlecenia/nowy");
+});
+
 test("walidacja: brak wybranego klienta → błąd przy polu, brak wysyłki", async ({ page }) => {
   const a = await createAccount("job-walidacja");
   await loginViaApi(page, a);
