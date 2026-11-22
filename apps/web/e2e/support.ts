@@ -125,8 +125,17 @@ export async function enableMfa(a: Account): Promise<{ secret: string; codes: st
   }
 }
 
-/** Logowanie bez formularza – ciasteczko sesji trafia do kontekstu przeglądarki tej strony. */
+/**
+ * Logowanie bez formularza – ciasteczko sesji trafia do kontekstu przeglądarki tej strony.
+ *
+ * Logowanie jest tu infrastrukturą testu, nie jego przedmiotem, więc nie może zużywać wspólnego
+ * (per IP) budżetu prób: wszystkie testy idą z 127.0.0.1, a API pozwala na 50 logowań z IP na
+ * 15 minut – bez zerowania suite przekraczał ten próg i końcowe testy dostawały 429. Zerujemy
+ * tylko liczniki per IP (patrz `resetRateLimits`); licznik per e-mail zostaje. Test, który
+ * kiedyś sprawdzałby limit per IP w UI, nie może więc używać `loginViaApi` równolegle z innymi.
+ */
 export async function loginViaApi(page: Page, a: Account, mfaCode?: string) {
+  await resetRateLimits();
   const res = await page.request.post("/api/auth/login", {
     headers: { Origin: WEB_URL },
     data: { email: a.email, password: a.password },
