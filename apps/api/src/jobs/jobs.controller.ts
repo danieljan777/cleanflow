@@ -37,7 +37,11 @@ export class JobsController {
 
   @Get()
   list(@Req() req: AuthedRequest) {
-    return this.jobs.list(authOf(req).tenantId);
+    return this.jobs.list(
+      authOf(req).tenantId,
+      req.query.od as string | undefined,
+      req.query.do as string | undefined,
+    );
   }
 
   @Get(":id")

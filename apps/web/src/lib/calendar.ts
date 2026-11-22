@@ -25,7 +25,7 @@ function parseKey(key: string): Date {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12));
 }
-function toKey(d: Date): string {
+export function toKey(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
@@ -53,7 +53,14 @@ export function addDays(key: string, n: number): string {
   return toKey(d);
 }
 
-/** Poniedziałek tygodnia zawierającego `key` (polska konwencja – tydzień zaczyna się w poniedziałek). */
+/** Przesuń dzień o `n` miesięcy (np. 2026-01 → 2026-12). */
+export function addMonths(key: string, n: number): string {
+  const [y, m] = key.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m! - 1 + n, 1, 12));
+  return toKey(d);
+}
+
+/** Poniedziałek tygodnia zawierający `key` (polska konwencja – tydzień zaczyna się w poniedziałek). */
 export function mondayOf(key: string): string {
   const d = parseKey(key);
   const dow = d.getUTCDay(); // 0=niedziela...6=sobota
@@ -95,4 +102,11 @@ export function formatWeekRange(mondayKey: string): string {
   // MONTH_FORMAT łączy dzień+miesiąc (nie sam miesiąc) – inaczej Intl daje "listopad"
   // (mianownik) zamiast "listopada" (dopełniacz), bo o przypadku decyduje obecność dnia.
   return `${MONTH_FORMAT.format(monday)} – ${RANGE_FORMAT.format(sunday)}`;
+}
+
+/** Etykieta miesiąca do nagłówka, np. „listopada 2026” (dla klucza „YYYY-MM”). */
+export function formatMonthLabel(isoMonth: string): string {
+  const [y, m] = isoMonth.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m! - 1, 1, 12));
+  return MONTH_FORMAT.format(d);
 }

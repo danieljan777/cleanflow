@@ -588,13 +588,21 @@
   },
   "calendar": {
     "title": "Kalendarz",
-    "prevWeek": "← Poprzedni tydzień",
+    "prevWeek": "Poprzedni tydzień",
     "today": "Dziś",
-    "nextWeek": "Następny tydzień →",
+    "nextWeek": "Następny tydzień",
     "newJob": "Nowe zlecenie",
+    "prevDay": "Poprzedni dzień",
+    "nextDay": "Następny dzień",
+    "prevMonth": "Poprzedni miesiąc",
+    "nextMonth": "Następny miesiąc",
     "emptyDay": "Brak zleceń.",
     "unassigned": "Nieprzypisany",
     "unknownEmployee": "Nieznany pracownik",
+    "dayView": "Pokaż w tygodniu",
+    "dayViewToWeek": "Pokaż tydzień",
+    "monthView": "Pokaż w miesiącu",
+    "moreJobs": "+{count} zleceń",
     "unscheduledTitle": "Bez terminu",
     "unscheduledEmpty": "Wszystkie zlecenia mają termin."
   }

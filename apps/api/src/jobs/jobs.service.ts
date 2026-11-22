@@ -100,7 +100,7 @@ export class JobsService {
     });
   }
 
-  async list(tenantId: string) {
+  async list(tenantId: string, from?: string, to?: string) {
     return withTenant(this.db.db, tenantId, async (tx) => {
       const r = await tx.execute<{
         id: string;
@@ -116,7 +116,21 @@ export class JobsService {
         notes: string | null;
         created_at: Date;
         updated_at: Date;
-      }>(sql`select ${JOB_COLUMNS} ${JOB_FROM} order by jobs.created_at desc`);
+      }>(sql`
+        select ${JOB_COLUMNS} ${JOB_FROM}
+        where true
+        ${
+          from
+            ? sql`and (jobs.scheduled_at is null or (jobs.scheduled_at at time zone 'Europe/Warsaw')::date >= ${from}::date)`
+            : sql``
+        }
+        ${
+          to
+            ? sql`and (jobs.scheduled_at is null or (jobs.scheduled_at at time zone 'Europe/Warsaw')::date <= ${to}::date)`
+            : sql``
+        }
+        order by jobs.created_at desc
+      `);
       return r.rows.map(toJob);
     });
   }
