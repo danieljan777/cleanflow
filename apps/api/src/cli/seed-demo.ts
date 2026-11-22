@@ -6,6 +6,7 @@ import { ConfigError, loadConfig, loadDotEnv } from "../config/config.js";
 import { DatabaseService } from "../infra/database.service.js";
 import { PasswordService } from "../auth/password.service.js";
 import { SessionStore } from "../auth/session.store.js";
+import { seedDemoData } from "./demo-data.js";
 
 /**
  * Zasiewa firmę demo (krok 10) albo – jeśli już istnieje – resetuje ją do znanego stanu:
@@ -65,6 +66,13 @@ try {
   } else {
     throw new Error(`Nieoczekiwany wynik auth.admin_seed_demo_tenant: ${String(result)}`);
   }
+
+  const seeded = await seedDemoData(app, DEMO_TENANT_ID);
+  console.log(
+    seeded > 0
+      ? `Dane demo dodane (zleceń: ${String(seeded)})`
+      : "Dane demo pominięte – firma ma już klientów",
+  );
 } finally {
   await app.close();
 }
