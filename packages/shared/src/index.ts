@@ -21,6 +21,13 @@ export {
 } from "./employees.js";
 export { JOB_STATUSES, jobSchema, type JobInput, type JobStatus } from "./jobs.js";
 export {
+  COMPANY_REGISTRY_SOURCES,
+  VAT_STATUSES,
+  type CompanyLookup,
+  type CompanyRegistrySource,
+  type VatStatus,
+} from "./registry.js";
+export {
   changePasswordSchema,
   fieldErrors,
   LEGAL_DOCUMENTS,

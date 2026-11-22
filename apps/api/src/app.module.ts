@@ -24,6 +24,10 @@ import { ValkeyService } from "./infra/valkey.service.js";
 import { JobsController } from "./jobs/jobs.controller.js";
 import { JobsService } from "./jobs/jobs.service.js";
 import { MailService } from "./mail/mail.service.js";
+import { COMPANY_REGISTRY } from "./registry/company-registry.js";
+import { MfVatRegistry } from "./registry/mf-vat.registry.js";
+import { RegistryController } from "./registry/registry.controller.js";
+import { RegistryService } from "./registry/registry.service.js";
 import { ServicesController } from "./services/services.controller.js";
 import { ServicesService } from "./services/services.service.js";
 
@@ -43,6 +47,7 @@ export class AppModule {
         EmployeesController,
         JobsController,
         DashboardController,
+        RegistryController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -61,6 +66,8 @@ export class AppModule {
         EmployeesService,
         JobsService,
         DashboardService,
+        { provide: COMPANY_REGISTRY, useClass: MfVatRegistry },
+        RegistryService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

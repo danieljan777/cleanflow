@@ -3,7 +3,7 @@ import { fieldErrors } from "@cleanflow/shared";
 import type { Response } from "express";
 import type { z } from "zod";
 import type { AuthContext, AuthedRequest } from "./auth.guard.js";
-import { ApiError, TooManyAttemptsError } from "./errors.js";
+import { ApiError, RateLimitedError } from "./errors.js";
 
 /** Walidacja treści żądania schematem zod → 400 `validation.failed` z kodami pól. */
 export function parse<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
@@ -25,7 +25,7 @@ export async function withRetryAfter<T>(res: Response, fn: () => Promise<T>): Pr
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof TooManyAttemptsError) res.setHeader("Retry-After", String(e.retryAfterS));
+    if (e instanceof RateLimitedError) res.setHeader("Retry-After", String(e.retryAfterS));
     throw e;
   }
 }

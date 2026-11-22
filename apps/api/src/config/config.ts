@@ -54,6 +54,26 @@ const baseSchema = z.object({
   MAIL_FROM: z.string().min(3).default("CleanFlow <no-reply@cleanflow.local>"),
 
   /**
+   * Rejestr podatników VAT Ministerstwa Finansów (dane firmy po NIP, krok 9a). Adres bez
+   * końcowego „/”. Po modernizacji z października 2026 produkcja to wykazpodatnikowvat.mf.gov.pl;
+   * stary wl-api.mf.gov.pl ma działać tylko do 1.12.2026. Testowy: wykazpodatnikowvat-test.mf.gov.pl.
+   */
+  MF_VAT_API_URL: z
+    .url()
+    .default("https://wykazpodatnikowvat.mf.gov.pl/api")
+    .transform((u) => u.replace(/\/+$/, "")),
+  /** Czas oczekiwania na odpowiedź rejestru (ms); po nim zapytanie kończy się błędem 503. */
+  MF_VAT_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).default(8_000),
+  /**
+   * Dzienny budżet zapytań do rejestru MF dla CAŁEJ aplikacji (okno: doba kalendarzowa w Warszawie).
+   * MF limituje metodę „search” do 100 zapytań dziennie i może zablokować adres do północy, więc
+   * zostawiamy zapas. Cache po NIP i limit na firmę (niżej) chronią ten budżet.
+   */
+  MF_VAT_DAILY_BUDGET: z.coerce.number().int().min(1).max(100).default(80),
+  /** Ile zapytań do rejestru (cache chybione) firma może wykonać na godzinę. */
+  REGISTRY_TENANT_LIMIT_PER_HOUR: z.coerce.number().int().min(1).max(1_000).default(20),
+
+  /**
    * Klucz główny 2FA: 32 losowe bajty w base64 (`openssl rand -base64 32`). Wymagany – bez
    * wartości domyślnej. Utrata klucza = konta z 2FA nie zalogują się (trzymać w sejfie z kopią).
    */

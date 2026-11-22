@@ -105,6 +105,12 @@
     },
     "jobs": {
       "not_found": "Nie znaleziono zlecenia."
+    },
+    "registry": {
+      "not_found": "Nie znaleziono firmy o tym NIP-ie w rejestrze podatników VAT.",
+      "rate_limited": "Limit zapytań do rejestru został na dziś wyczerpany. Spróbuj ponownie później albo wpisz dane ręcznie.",
+      "unavailable": "Rejestr podatników VAT jest chwilowo niedostępny. Spróbuj ponownie za chwilę albo wpisz dane ręcznie.",
+      "demo_unavailable": "Na koncie demo pobieranie danych z rejestru jest wyłączone (wspólny, ograniczony limit zapytań)."
     }
   },
   "fieldErrors": {

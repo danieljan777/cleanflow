@@ -9,12 +9,16 @@ import { ApiError } from "./errors.js";
  * wyłączenie 2FA i wylogowanie wszędzie zablokowałyby dostęp wszystkim kolejnym osobom do
  * następnego `pnpm db:seed-demo` – wywołujące te akcje endpointy odmawiają ich tu z góry.
  */
-export async function assertNotDemoTenant(db: DatabaseService, tenantId: string): Promise<void> {
-  const isDemo = await withTenant(db.db, tenantId, async (tx) => {
+export async function isDemoTenant(db: DatabaseService, tenantId: string): Promise<boolean> {
+  return withTenant(db.db, tenantId, async (tx) => {
     const r = await tx.execute<{ is_demo: boolean }>(
       sql`select is_demo from tenants where id = ${tenantId}`,
     );
     return r.rows[0]?.is_demo ?? false;
   });
-  if (isDemo) throw new ApiError(HttpStatus.FORBIDDEN, "auth.demo_locked");
+}
+
+export async function assertNotDemoTenant(db: DatabaseService, tenantId: string): Promise<void> {
+  if (await isDemoTenant(db, tenantId))
+    throw new ApiError(HttpStatus.FORBIDDEN, "auth.demo_locked");
 }

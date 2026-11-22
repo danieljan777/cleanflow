@@ -10,8 +10,18 @@ export class ApiError extends HttpException {
   }
 }
 
-export class TooManyAttemptsError extends ApiError {
-  constructor(readonly retryAfterS: number) {
-    super(HttpStatus.TOO_MANY_REQUESTS, "auth.too_many_attempts");
+/** 429 z informacją, za ile sekund można spróbować ponownie (nagłówek Retry-After). */
+export class RateLimitedError extends ApiError {
+  constructor(
+    code: string,
+    readonly retryAfterS: number,
+  ) {
+    super(HttpStatus.TOO_MANY_REQUESTS, code);
+  }
+}
+
+export class TooManyAttemptsError extends RateLimitedError {
+  constructor(retryAfterS: number) {
+    super("auth.too_many_attempts", retryAfterS);
   }
 }
