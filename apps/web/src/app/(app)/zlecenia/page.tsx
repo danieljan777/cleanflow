@@ -108,7 +108,7 @@ export default async function JobsPage() {
               <li key={j.id}>
                 <Link
                   href={`/zlecenia/${j.id}`}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-bg md:grid-cols-[minmax(0,1fr)_9rem_8.5rem_7rem]"
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-bg md:grid-cols-[minmax(0,1fr)_11rem_8.5rem_7rem]"
                 >
                   <span className="order-1 min-w-0 md:order-none">
                     <span className="block truncate font-bold">{j.clientName}</span>
