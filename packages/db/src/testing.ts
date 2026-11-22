@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { connectionFromEnv, type DbConnection, loadRootEnv } from "./env.js";
 import { runMigrations } from "./migrate.js";
-import { setupRoles } from "./setup-roles.js";
+import { type RoleCredentials, setupRoles } from "./setup-roles.js";
 
 /**
  * Narzędzia WYŁĄCZNIE dla testów (import: `@cleanflow/db/testing`).
@@ -38,6 +38,21 @@ async function withSetupLock<T>(adminBase: DbConnection, fn: () => Promise<T>): 
   }
 }
 
+/**
+ * `setupRoles` pod blokadą doradczą na bazie GŁÓWNEJ. Blokady doradcze są per baza, a role są
+ * wspólne dla serwera, więc blokada w bazie testowej nie szeregowałaby niczego. KAŻDE wywołanie
+ * `setupRoles` w testach musi iść tędy: wywołanie bezpośrednie zderza się z `createTestDatabase`
+ * z innych plików i pakietów („tuple concurrently updated”), a błąd trafia do przypadkowej ofiary.
+ */
+export async function setupRolesLocked(
+  admin: DbConnection,
+  owner: RoleCredentials,
+  app: RoleCredentials,
+): Promise<void> {
+  loadRootEnv();
+  await withSetupLock(connectionFromEnv("admin"), () => setupRoles(admin, owner, app));
+}
+
 export async function createTestDatabase(): Promise<TestDatabase> {
   if (process.env.NODE_ENV === "production") {
     throw new Error("createTestDatabase nie może działać w środowisku produkcyjnym");
@@ -71,7 +86,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   }
 
   try {
-    await withSetupLock(adminBase, () => setupRoles(admin, owner, app));
+    await setupRolesLocked(admin, owner, app);
     await runMigrations(owner);
   } catch (e) {
     // Nieudane przygotowanie nie może zostawić bazy na serwerze (afterAll nie dostanie jej nazwy).

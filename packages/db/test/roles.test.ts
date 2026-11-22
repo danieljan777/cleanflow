@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setupRoles } from "../src/setup-roles.js";
+import { setupRolesLocked } from "../src/testing.js";
 import { createTestDatabase, expectPgError, SQLSTATE, type TestDatabase } from "./helpers.js";
 
 /**
@@ -182,7 +182,7 @@ describe("uprawnienia domyślne", () => {
 
 describe("idempotencja", () => {
   it("ponowne setupRoles nie zgłasza błędu i nie zmienia uprawnień", async () => {
-    await setupRoles(testDb.admin, testDb.owner, testDb.app);
+    await setupRolesLocked(testDb.admin, testDb.owner, testDb.app);
     const r = await app.query<{ n: string }>("select count(*) as n from tenants");
     expect(r.rows).toHaveLength(1);
     await expectPgError(app.query("drop table tenants"), INSUFFICIENT_PRIVILEGE);
@@ -191,7 +191,7 @@ describe("idempotencja", () => {
 
 describe("dokładny zestaw uprawnień app – istniejące tabele", () => {
   it("GRANT ON ALL TABLES (ponowne setupRoles na istniejących tabelach): to samo", async () => {
-    await setupRoles(testDb.admin, testDb.owner, testDb.app);
+    await setupRolesLocked(testDb.admin, testDb.owner, testDb.app);
     expect(await appTablePrivileges()).toEqual(EXPECTED_PRIVILEGES);
   });
 
@@ -200,7 +200,18 @@ describe("dokładny zestaw uprawnień app – istniejące tabele", () => {
     expect((await appTablePrivileges()).find((t) => t.table_name === "tenants")?.privileges).toBe(
       "DELETE,INSERT,REFERENCES,SELECT,TRUNCATE,UPDATE",
     );
-    await setupRoles(testDb.admin, testDb.owner, testDb.app);
+    await setupRolesLocked(testDb.admin, testDb.owner, testDb.app);
     expect(await appTablePrivileges()).toEqual(EXPECTED_PRIVILEGES);
   });
+});
+
+describe("równoległe setupRoles (wyścig na rolach wspólnych dla serwera)", () => {
+  // Regresja flaka „tuple concurrently updated”: role są wspólne dla całego serwera, więc równoległe
+  // ALTER ROLE bez blokady się zderzają. Przez `setupRolesLocked` mają się szeregować bez błędu.
+  it("8 równoległych wywołań nie zgłasza błędu i zostawia wzorcowe uprawnienia", async () => {
+    await Promise.all(
+      Array.from({ length: 8 }, () => setupRolesLocked(testDb.admin, testDb.owner, testDb.app)),
+    );
+    expect(await appTablePrivileges()).toEqual(EXPECTED_PRIVILEGES);
+  }, 30_000);
 });
