@@ -3,11 +3,11 @@ import { expect, test } from "@playwright/test";
 import { createAccount, loginViaApi } from "./support.ts";
 
 /**
- * Krok: kalendarz (Faza 1, MVP) – widok tygodniowy zleceń z "/jobs" (bez zmian w API).
- * Zakres MVP świadomie ograniczony: BEZ wykrywania kolizji (zlecenia nie mają jeszcze pola
- * czasu trwania – tylko moment startu, więc nie da się policzyć nakładania się terminów),
- * BEZ widoku dziennego/miesięcznego i BEZ przeciągania zleceń myszą – to zostaje jako
- * udokumentowany, świadomy dług wobec pełnego zakresu z planu (3.4).
+ * Krok: kalendarz (Faza 1, MVP) – widoki dzień/tydzień/miesiąc zleceń z "/jobs".
+ * Zakres świadomie ograniczony: BEZ wykrywania kolizji (zlecenia nie mają jeszcze pola
+ * czasu trwania – tylko moment startu, więc nie da się policzyć nakładania się terminów)
+ * i BEZ przeciągania zleceń myszą – to zostaje jako udokumentowany, świadomy dług wobec
+ * pełnego zakresu z planu (3.4).
  */
 async function newClientAndJob(
   page: import("@playwright/test").Page,
@@ -94,7 +94,7 @@ test("nawigacja: poprzedni/następny tydzień zmienia zakres dat, „Dziś” wr
   const header = page.locator("header p");
   const current = await header.textContent();
 
-  await page.getByRole("link", { name: "Następny tydzień →" }).click();
+  await page.getByRole("link", { name: "Następny tydzień" }).click();
   await expect(page).toHaveURL(/\/kalendarz\?od=/);
   const next = await header.textContent();
   expect(next).not.toBe(current);
@@ -103,10 +103,84 @@ test("nawigacja: poprzedni/następny tydzień zmienia zakres dat, „Dziś” wr
   await expect(page).toHaveURL("/kalendarz");
   await expect(header).toHaveText(current ?? "");
 
-  await page.getByRole("link", { name: "← Poprzedni tydzień" }).click();
+  await page.getByRole("link", { name: "Poprzedni tydzień" }).click();
   await expect(page).toHaveURL(/\/kalendarz\?od=/);
   const prev = await header.textContent();
   expect(prev).not.toBe(current);
+});
+
+test("widok miesiąca: nagłówek „miesiąc rok”, krok o miesiąc, jedna siatka 42 dni", async ({
+  page,
+}) => {
+  const a = await createAccount("cal-miesiac");
+  await loginViaApi(page, a);
+  await page.goto("/kalendarz");
+  const header = page.locator("header p");
+
+  await page.getByRole("link", { name: "Miesiąc", exact: true }).click();
+  await expect(page).toHaveURL("/kalendarz?view=miesiac");
+  await expect(header).toHaveText(/^\p{L}+ \d{4}$/u);
+  // Siatka: dokładnie 42 komórki-linki do widoku dnia (regresja: kiedyś 7 × 42).
+  await expect(page.locator('main a[href^="/kalendarz?view=dzien&od="]')).toHaveCount(42);
+  const current = await header.textContent();
+
+  await page.getByRole("link", { name: "Następny miesiąc" }).click();
+  await expect(page).toHaveURL(/\/kalendarz\?view=miesiac&od=\d{4}-\d{2}-01$/);
+  expect(await header.textContent()).not.toBe(current);
+
+  await page.getByRole("link", { name: "Dziś" }).click();
+  await expect(page).toHaveURL("/kalendarz?view=miesiac");
+  await expect(header).toHaveText(current ?? "");
+});
+
+test("widok dnia: nagłówek z dniem tygodnia, krok o dzień, przełączenie na tydzień", async ({
+  page,
+}) => {
+  const a = await createAccount("cal-dzien");
+  await loginViaApi(page, a);
+  await page.goto("/kalendarz?view=dzien");
+  const header = page.locator("header p");
+  await expect(header).toHaveText(/^\p{L}+, \d{1,2} \p{L}+ \d{4}$/u);
+  await expect(page.getByText("Brak zleceń.")).toHaveCount(1);
+  const current = await header.textContent();
+
+  await page.getByRole("link", { name: "Następny dzień" }).click();
+  await expect(page).toHaveURL(/\/kalendarz\?view=dzien&od=\d{4}-\d{2}-\d{2}$/);
+  expect(await header.textContent()).not.toBe(current);
+
+  // Zmiana widoku zostaje przy tym samym dniu: tydzień z `od`, bez `view` w adresie.
+  await page.getByRole("link", { name: "Tydzień", exact: true }).click();
+  await expect(page).toHaveURL(/\/kalendarz\?od=\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByText("Brak zleceń.")).toHaveCount(7);
+});
+
+test("dawny zapis ?view=dzień (z ogonkiem) nadal otwiera widok dnia", async ({ page }) => {
+  const a = await createAccount("cal-stary-adres");
+  await loginViaApi(page, a);
+  await page.goto("/kalendarz?view=dzień");
+  await expect(page.getByText("Brak zleceń.")).toHaveCount(1);
+});
+
+test("widok miesiąca: komórka dnia ze zleceniem prowadzi do widoku dnia", async ({ page }) => {
+  const a = await createAccount("cal-drill");
+  await loginViaApi(page, a);
+  await newClientAndJob(page, "Klient drill", "250");
+  await page.locator('input[name="scheduledAt"]').evaluate((el: HTMLInputElement) => {
+    const now = new Date();
+    now.setMinutes(0, 0, 0);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    el.value = `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:00`;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.getByRole("button", { name: "Dodaj zlecenie" }).click();
+  await expect(page).toHaveURL(/\/zlecenia\/[0-9a-f-]+$/);
+
+  // Widok miesiąca: komórka dzisiejszego dnia pokazuje liczbę zleceń i prowadzi do dnia.
+  await page.goto("/kalendarz?view=miesiac");
+  await page.getByRole("link", { name: /1 zlecenie/ }).click();
+  await expect(page).toHaveURL(/\/kalendarz\?view=dzien&od=\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByText("Klient drill")).toBeVisible();
+  await expect(page.getByText("250,00 zł")).toBeVisible();
 });
 
 test("zlecenie z nieprawidłowym ?od= w URL nie wywala strony (błędne dane → dzisiejszy tydzień)", async ({

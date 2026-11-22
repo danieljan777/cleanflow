@@ -600,10 +600,13 @@
     "emptyDay": "Brak zleceń.",
     "unassigned": "Nieprzypisany",
     "unknownEmployee": "Nieznany pracownik",
-    "dayView": "Pokaż w tygodniu",
-    "dayViewToWeek": "Pokaż tydzień",
-    "monthView": "Pokaż w miesiącu",
-    "moreJobs": "+{count} zleceń",
+    "viewLabel": "Widok kalendarza",
+    "viewDay": "Dzień",
+    "viewWeek": "Tydzień",
+    "viewMonth": "Miesiąc",
+    "periodLabel": "Zmiana okresu",
+    "jobsCount": "{count, plural, one {# zlecenie} few {# zlecenia} many {# zleceń} other {# zlecenia}}",
+    "moreJobs": "+{count} więcej",
     "unscheduledTitle": "Bez terminu",
     "unscheduledEmpty": "Wszystkie zlecenia mają termin."
   }

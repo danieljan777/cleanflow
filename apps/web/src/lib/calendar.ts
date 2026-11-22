@@ -26,7 +26,7 @@ function parseKey(key: string): Date {
   return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12));
 }
 /** Rok i miesiąc (1–12) z klucza "YYYY-MM…"; brakujące części → 1970 / styczeń. */
-export function yearMonth(key: string): [number, number] {
+function yearMonth(key: string): [number, number] {
   const [y, m] = key.split("-").map(Number);
   return [y ?? 1970, m ?? 1];
 }
@@ -110,9 +110,84 @@ export function formatWeekRange(mondayKey: string): string {
   return `${MONTH_FORMAT.format(monday)} – ${RANGE_FORMAT.format(sunday)}`;
 }
 
-/** Etykieta miesiąca do nagłówka, np. „listopada 2026” (dla klucza „YYYY-MM”). */
-export function formatMonthLabel(isoMonth: string): string {
-  const [y, m] = yearMonth(isoMonth);
-  const d = new Date(Date.UTC(y, m - 1, 1, 12));
-  return MONTH_FORMAT.format(d);
+const MONTH_LABEL_FORMAT = new Intl.DateTimeFormat("pl-PL", {
+  timeZone: "UTC",
+  month: "long",
+  year: "numeric",
+});
+
+/** Etykieta miesiąca do nagłówka, np. „listopad 2026” (dla klucza „YYYY-MM” lub „YYYY-MM-DD”). */
+export function formatMonthLabel(key: string): string {
+  const [y, m] = yearMonth(key);
+  return MONTH_LABEL_FORMAT.format(new Date(Date.UTC(y, m - 1, 1, 12)));
+}
+
+const DAY_LONG_FORMAT = new Intl.DateTimeFormat("pl-PL", {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** Pełna data dnia z dnia tygodnia, np. „poniedziałek, 16 listopada 2026”. */
+export function formatDayLong(key: string): string {
+  return DAY_LONG_FORMAT.format(parseKey(key));
+}
+
+/**
+ * Widoki kalendarza. W adresie zapisujemy je bez ogonków (`?view=dzien`); dawne zapisy
+ * z ogonkami (`dzień`, `miesiąc`) nadal działają. Nieznana wartość = tydzień (domyślny).
+ */
+export type CalendarView = "dzien" | "tydzien" | "miesiac";
+
+export function parseView(value: string | undefined): CalendarView {
+  switch (value) {
+    case "dzien":
+    case "dzień":
+      return "dzien";
+    case "miesiac":
+    case "miesiąc":
+      return "miesiac";
+    default:
+      return "tydzien";
+  }
+}
+
+/** „Poprzedni/następny” przesuwa dzień-kotwicę o jednostkę bieżącego widoku. */
+export function shiftAnchor(view: CalendarView, key: string, direction: 1 | -1): string {
+  if (view === "dzien") return addDays(key, direction);
+  if (view === "tydzien") return addDays(key, 7 * direction);
+  return addMonths(key, direction); // pierwszy dzień sąsiedniego miesiąca
+}
+
+/** 6 pełnych tygodni (42 dni) zaczynających się w poniedziałek tygodnia z 1. dniem miesiąca. */
+export function monthGrid(key: string): { key: string; inMonth: boolean }[] {
+  const month = key.slice(0, 7);
+  const [y, m] = yearMonth(key);
+  const start = mondayOf(toKey(new Date(Date.UTC(y, m - 1, 1, 12))));
+  return Array.from({ length: 42 }, (_, i) => {
+    const day = addDays(start, i);
+    return { key: day, inMonth: day.startsWith(month) };
+  });
+}
+
+/** Zakres dni (włącznie), który widok pokazuje – dokładnie to pobieramy z API. */
+export function viewRange(view: CalendarView, key: string): { from: string; to: string } {
+  if (view === "dzien") return { from: key, to: key };
+  if (view === "tydzien") {
+    const monday = mondayOf(key);
+    return { from: monday, to: addDays(monday, 6) };
+  }
+  const grid = monthGrid(key);
+  return { from: grid[0]?.key ?? key, to: grid[41]?.key ?? key };
+}
+
+/** Adres kalendarza. Domyślny widok (tydzień) i „dziś” (brak `key`) nie trafiają do URL-a. */
+export function calendarHref(view: CalendarView, key?: string): string {
+  const q = new URLSearchParams();
+  if (view !== "tydzien") q.set("view", view);
+  if (key) q.set("od", key);
+  const s = q.toString();
+  return s ? `/kalendarz?${s}` : "/kalendarz";
 }
