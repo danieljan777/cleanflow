@@ -27,11 +27,16 @@ export async function mailText(id: string): Promise<string> {
   return ((await res.json()) as { Text: string }).Text;
 }
 
-/** Czeka, aż pod adres dotrze co najmniej `count` wiadomości (wysyłka jest w tle). */
+/**
+ * Czeka, aż pod adres dotrze co najmniej `count` wiadomości (wysyłka jest w tle).
+ * Limit 10 s, nie 5 s: przy dużym obciążeniu (równoległe testy wszystkich pakietów, hashowanie
+ * Argon2) wysyłka w tle potrafiła przekroczyć 5 s i test padał, choć mail dochodził. Pozostaje
+ * poniżej `testTimeout` (15 s), więc prawdziwa awaria dalej kończy się czytelnym „Brak e-maila”.
+ */
 export async function waitForMails(
   address: string,
   count = 1,
-  timeoutMs = 5_000,
+  timeoutMs = 10_000,
 ): Promise<MailSummary[]> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
