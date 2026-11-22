@@ -30,7 +30,6 @@
   },
   "dashboard": {
     "title": "Pulpit",
-    "intro": "To pierwsza wersja aplikacji. Kolejne ekrany – kalendarz, zlecenia i faktury – pojawią się w następnych krokach.",
     "serverStatus": "Połączenie z serwerem",
     "serverOk": "działa",
     "serverDown": "brak połączenia",
@@ -38,7 +37,10 @@
     "hello": "Dzień dobry, {name}!",
     "kpi": "Wskaźniki dnia",
     "kpiToday": "Zlecenia dzisiaj",
-    "kpiTodaySub": "{planned} zaplanowane · {inProgress} w toku · {done} zakończone",
+    "dayDone": "{count} zakończone",
+    "dayInProgress": "{count} w toku",
+    "dayPlanned": "{count} zaplanowane",
+    "dayNone": "Na dziś nie ma żadnych zleceń.",
     "kpiRevenueToday": "Przychód dzisiaj",
     "kpiRevenueTodaySub": "z zakończonych i rozliczonych",
     "kpiRevenueMonth": "Przychód w tym miesiącu",
@@ -55,7 +57,12 @@
     "unassignedEmpty": "Wszystkie zlecenia są obsadzone.",
     "unassignedNoDate": "Bez terminu",
     "expiringDocuments": "Wygasające dokumenty",
-    "expiringEmpty": "Wszystkie dokumenty są ważne."
+    "expiringEmpty": "Wszystkie dokumenty są ważne.",
+    "alertsMore": "i jeszcze {count}",
+    "docToday": "wygasa dzisiaj",
+    "docTomorrow": "wygasa jutro",
+    "docInDays": "za {count} dni",
+    "docOverdue": "{count, plural, one {# dzień po terminie} few {# dni po terminie} many {# dni po terminie} other {# dni po terminie}}"
   },
   "errors": {
     "unknown": "Coś poszło nie tak. Spróbuj ponownie za chwilę.",

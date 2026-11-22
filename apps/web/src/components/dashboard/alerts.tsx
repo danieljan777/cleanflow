@@ -1,10 +1,40 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { TIME_ZONE } from "@/i18n/config";
+import type { Dashboard, DashboardExpiringDocument } from "./dashboard-data";
 
-import type { Dashboard } from "./dashboard-data";
+/** „12 lis, 09:00” – w czasie warszawskim, nie w strefie serwera. */
+const shortDateTime = new Intl.DateTimeFormat("pl-PL", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** Jak pilny jest dokument: od tego zależy kolor paska i plakietki w wierszu. */
+type Urgency = "overdue" | "soon" | "later";
+
+const URGENCY_STRIPE: Record<Urgency, string> = {
+  overdue: "border-warn",
+  soon: "border-warn/40",
+  later: "border-line",
+};
+const URGENCY_BADGE: Record<Urgency, string> = {
+  overdue: "bg-warn text-accent-ink",
+  soon: "border border-warn bg-warn-soft text-warn",
+  later: "bg-bg text-ink-muted",
+};
+
+function documentUrgency(daysLeft: number): Urgency {
+  // Do 14 dni przed końcem ważności zostaje czas na umówienie badania lub szkolenia.
+  if (daysLeft < 0) return "overdue";
+  if (daysLeft <= 14) return "soon";
+  return "later";
+}
 
 /**
- * Kartuszki alertów:
+ * Alerty: dwie listy obok siebie w jednej powierzchni, rozdzielone cienką linią.
  * 1. Nieobsadzone zlecenia (pracownik nie przypisany + termin od dziś w górę lub bez terminu)
  * 2. Wygasające dokumenty pracowników (w oknie 30 dni, wliczając przeterminowane)
  */
@@ -12,94 +42,108 @@ export async function DashboardAlerts({ data }: { data: Dashboard }) {
   const t = await getTranslations("dashboard");
   const { alerts } = data;
 
-  return (
-    <section className="rounded-card bg-surface p-4 shadow-card">
-      <h2 className="text-sm font-bold text-ink-muted">{t("alerts")}</h2>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
-        <AlertCard tone="warn" title={t("unassigned")} count={alerts.unassignedJobsTotal}>
-          {alerts.unassignedJobs.length === 0 ? (
-            <li className="py-2 text-center text-sm text-ink-muted">{t("unassignedEmpty")}</li>
-          ) : (
-            alerts.unassignedJobs.map((job) => (
-              <Link
-                key={job.id}
-                href={`/zlecenia/${job.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-card px-2 py-1.5 transition-hover:bg-bg/50"
-              >
-                <span>{job.clientName}</span>
-                <span className="shrink-0 text-xs text-ink-muted">
-                  {job.scheduledAt
-                    ? new Date(job.scheduledAt).toLocaleDateString("pl-PL", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })
-                    : t("unassignedNoDate")}
-                </span>
-              </Link>
-            ))
-          )}
-        </AlertCard>
+  const docLabel = (doc: DashboardExpiringDocument): string => {
+    if (doc.daysLeft < 0) return t("docOverdue", { count: Math.abs(doc.daysLeft) });
+    if (doc.daysLeft === 0) return t("docToday");
+    if (doc.daysLeft === 1) return t("docTomorrow");
+    return t("docInDays", { count: doc.daysLeft });
+  };
 
-        <AlertCard
-          tone="accent"
-          title={t("expiringDocuments")}
-          count={alerts.expiringDocumentsTotal}
-        >
-          {alerts.expiringDocuments.length === 0 ? (
-            <li className="py-2 text-center text-sm text-ink-muted">{t("expiringEmpty")}</li>
+  const unassignedMore = alerts.unassignedJobsTotal - alerts.unassignedJobs.length;
+  const expiringMore = alerts.expiringDocumentsTotal - alerts.expiringDocuments.length;
+
+  return (
+    <section className="rounded-card bg-surface shadow-card">
+      <h2 className="border-b border-line px-4 py-3 text-lg font-bold md:px-5">{t("alerts")}</h2>
+      <div className="grid divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
+        <AlertColumn title={t("unassigned")} count={alerts.unassignedJobsTotal}>
+          {alerts.unassignedJobs.length === 0 ? (
+            <p className="text-sm text-ink-muted">{t("unassignedEmpty")}</p>
           ) : (
-            alerts.expiringDocuments.map((doc) => (
-              <div
-                key={doc.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-card px-2 py-1.5 transition-hover:bg-bg/50"
-              >
-                <div>
-                  <p className="font-bold text-ink">{doc.label}</p>
-                  <p className="text-xs text-ink-muted">{doc.employeeName}</p>
-                </div>
-                <span className="shrink-0 rounded-card bg-bg px-2 py-0.5 text-xs font-medium text-ink-muted">
-                  {formatDaysLeft(doc.daysLeft)}
-                </span>
-              </div>
-            ))
+            <ul className="flex flex-col gap-1">
+              {alerts.unassignedJobs.map((job) => (
+                <li key={job.id}>
+                  <Link
+                    href={`/zlecenia/${job.id}`}
+                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-r-card border-l-4 border-warn py-2 pl-3 pr-2 hover:bg-bg"
+                  >
+                    <span className="font-bold">{job.clientName}</span>
+                    <span className="text-sm text-ink-muted">
+                      {job.scheduledAt
+                        ? shortDateTime.format(new Date(job.scheduledAt))
+                        : t("unassignedNoDate")}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
-        </AlertCard>
+          {unassignedMore > 0 ? (
+            <p className="mt-2 pl-4 text-sm text-ink-muted">
+              {t("alertsMore", { count: unassignedMore })}
+            </p>
+          ) : null}
+        </AlertColumn>
+
+        <AlertColumn title={t("expiringDocuments")} count={alerts.expiringDocumentsTotal}>
+          {alerts.expiringDocuments.length === 0 ? (
+            <p className="text-sm text-ink-muted">{t("expiringEmpty")}</p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {alerts.expiringDocuments.map((doc) => {
+                const urgency = documentUrgency(doc.daysLeft);
+                return (
+                  <li key={doc.id}>
+                    <Link
+                      href={`/pracownicy/${doc.employeeId}`}
+                      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-r-card border-l-4 py-2 pl-3 pr-2 hover:bg-bg ${URGENCY_STRIPE[urgency]}`}
+                    >
+                      <span>
+                        <span className="block font-bold">{doc.label}</span>
+                        <span className="block text-sm text-ink-muted">{doc.employeeName}</span>
+                      </span>
+                      <span
+                        className={`rounded-card px-2 py-0.5 text-sm ${URGENCY_BADGE[urgency]}`}
+                      >
+                        {docLabel(doc)}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {expiringMore > 0 ? (
+            <p className="mt-2 pl-4 text-sm text-ink-muted">
+              {t("alertsMore", { count: expiringMore })}
+            </p>
+          ) : null}
+        </AlertColumn>
       </div>
     </section>
   );
 }
 
-function AlertCard({
-  tone,
+function AlertColumn({
   title,
   count,
   children,
 }: {
-  tone: "warn" | "accent";
   title: string;
   count: number;
   children: React.ReactNode;
 }) {
-  const toneClass =
-    tone === "warn"
-      ? "border-warn bg-warn-soft text-warn"
-      : "border-accent bg-accent-soft text-accent";
   return (
-    <div className={`rounded-card border p-4 shadow-card ${toneClass}`}>
-      <h3 className="flex items-center gap-2 font-bold">
-        <span className="rounded bg-bg px-2 py-0.5 text-xs font-bold text-ink">{count}</span>
+    <div className="p-4 md:p-5">
+      <h3 className="mb-3 flex items-center gap-2 font-bold">
+        <span
+          className={`rounded-full px-2 py-0.5 text-sm tabular-nums ${count > 0 ? "bg-warn text-accent-ink" : "bg-accent-soft text-accent"}`}
+        >
+          {count}
+        </span>
         {title}
       </h3>
-      <ul className="mt-3 flex flex-col gap-1">{children}</ul>
+      {children}
     </div>
   );
-}
-
-/** Czytelna etykieta dla liczby dni: 0 = „dzisiaj”, 1 = „jutro”, inaczej „za N dni”. */
-function formatDaysLeft(daysLeft: number): string {
-  if (daysLeft < 0) return `przeterminowany (-${String(Math.abs(daysLeft))}d)`;
-  if (daysLeft === 0) return "dzisiaj";
-  if (daysLeft === 1) return "jutro";
-  return `za ${String(daysLeft)} dni`;
 }

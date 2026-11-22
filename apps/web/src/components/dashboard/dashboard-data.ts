@@ -15,6 +15,7 @@ export interface DashboardUnassignedJob {
 
 export interface DashboardExpiringDocument {
   id: string;
+  employeeId: string;
   employeeName: string;
   label: string;
   expiresAt: string;
