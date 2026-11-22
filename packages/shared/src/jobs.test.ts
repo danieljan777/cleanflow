@@ -79,6 +79,32 @@ describe("jobSchema", () => {
     if (!r.success) expect(r.error.issues[0]?.message).toBe("scheduled_at_invalid");
   });
 
+  it("czas trwania: brak i null → brak wartości, 90 przyjęte", () => {
+    for (const durationMinutes of [undefined, null]) {
+      const r = jobSchema.safeParse({ ...VALID, durationMinutes });
+      expect(r.success).toBe(true);
+      if (r.success) expect(r.data.durationMinutes).toBeUndefined();
+    }
+    const r = jobSchema.safeParse({ ...VALID, durationMinutes: 90 });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.durationMinutes).toBe(90);
+  });
+
+  it("czas trwania: 0, ujemny, ułamek i tekst – duration_invalid", () => {
+    for (const durationMinutes of [0, -15, 1.5, "90"]) {
+      const r = jobSchema.safeParse({ ...VALID, durationMinutes });
+      expect(r.success, `wartość ${String(durationMinutes)}`).toBe(false);
+      if (!r.success) expect(r.error.issues[0]?.message).toBe("duration_invalid");
+    }
+  });
+
+  it("czas trwania: powyżej doby – duration_too_large, równo doba przyjęta", () => {
+    const tooLarge = jobSchema.safeParse({ ...VALID, durationMinutes: 1441 });
+    expect(tooLarge.success).toBe(false);
+    if (!tooLarge.success) expect(tooLarge.error.issues[0]?.message).toBe("duration_too_large");
+    expect(jobSchema.safeParse({ ...VALID, durationMinutes: 1440 }).success).toBe(true);
+  });
+
   it("pusta pozycja checklisty – odrzucona", () => {
     const r = jobSchema.safeParse({
       ...VALID,

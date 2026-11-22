@@ -64,6 +64,15 @@ export const jobSchema = z.object({
   serviceId: optionalUuid("service_id"),
   status: z.enum(JOB_STATUSES, { error: "status_invalid" }).default("nowe"),
   scheduledAt: optionalDateTime,
+  /** Czas trwania w minutach (1–1440): z `scheduledAt` tworzy przedział do wykrywania kolizji. */
+  durationMinutes: z
+    .number({ error: "duration_invalid" })
+    .int({ error: "duration_invalid" })
+    .positive({ error: "duration_invalid" })
+    .max(1440, { error: "duration_too_large" })
+    .optional()
+    .nullable()
+    .transform((v) => v ?? undefined),
   priceCents: z
     .number({ error: "price_required" })
     .int({ error: "price_invalid" })

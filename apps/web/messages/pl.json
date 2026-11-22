@@ -171,6 +171,8 @@
     "service_id_not_found": "Wybrana usługa nie istnieje.",
     "status_invalid": "Wybierz status z listy.",
     "scheduled_at_invalid": "Podaj poprawny termin.",
+    "duration_invalid": "Czas trwania musi być liczbą całkowitą minut, większą od 0.",
+    "duration_too_large": "Czas trwania może wynosić najwyżej 1440 minut (doba).",
     "price_required": "Podaj cenę.",
     "price_invalid": "Cena musi być liczbą całkowitą, nie mniejszą niż 0.",
     "price_too_large": "Cena jest za wysoka."

@@ -21,6 +21,7 @@ interface JobRow {
   service_id: string | null;
   status: string;
   scheduled_at: Date | null;
+  duration_minutes: number | null;
   price_cents: number;
   checklist: { label: string; done: boolean }[];
   notes: string | null;
@@ -28,7 +29,7 @@ interface JobRow {
   updated_at: Date;
 }
 
-const JOB_COLUMNS = sql`jobs.id, jobs.client_id, clients.name as client_name, jobs.site_id, jobs.employee_id, jobs.service_id, jobs.status, jobs.scheduled_at, jobs.price_cents, jobs.checklist, jobs.notes, jobs.created_at, jobs.updated_at`;
+const JOB_COLUMNS = sql`jobs.id, jobs.client_id, clients.name as client_name, jobs.site_id, jobs.employee_id, jobs.service_id, jobs.status, jobs.scheduled_at, jobs.duration_minutes, jobs.price_cents, jobs.checklist, jobs.notes, jobs.created_at, jobs.updated_at`;
 const JOB_FROM = sql`from jobs join clients on clients.id = jobs.client_id`;
 
 function toJob(r: JobRow) {
@@ -41,6 +42,7 @@ function toJob(r: JobRow) {
     serviceId: r.service_id,
     status: r.status,
     scheduledAt: r.scheduled_at,
+    durationMinutes: r.duration_minutes,
     priceCents: r.price_cents,
     checklist: r.checklist,
     notes: r.notes,
@@ -74,6 +76,7 @@ export class JobsService {
         service_id: string | null;
         status: string;
         scheduled_at: Date | null;
+        duration_minutes: number | null;
         price_cents: number;
         checklist: { label: string; done: boolean }[];
         notes: string | null;
@@ -83,12 +86,13 @@ export class JobsService {
         with inserted as (
           insert into jobs (
             tenant_id, client_id, site_id, employee_id, service_id,
-            status, scheduled_at, price_cents, checklist, notes
+            status, scheduled_at, duration_minutes, price_cents, checklist, notes
           )
           values (
             ${tenantId}, ${input.clientId}, ${input.siteId ?? null}, ${input.employeeId ?? null},
             ${input.serviceId ?? null}, ${input.status}, ${input.scheduledAt ?? null},
-            ${input.priceCents}, ${checklistLiteral(input.checklist)}, ${input.notes ?? null}
+            ${input.durationMinutes ?? null}, ${input.priceCents},
+            ${checklistLiteral(input.checklist)}, ${input.notes ?? null}
           )
           returning *
         )
@@ -111,6 +115,7 @@ export class JobsService {
         service_id: string | null;
         status: string;
         scheduled_at: Date | null;
+        duration_minutes: number | null;
         price_cents: number;
         checklist: { label: string; done: boolean }[];
         notes: string | null;
@@ -152,6 +157,7 @@ export class JobsService {
         service_id: string | null;
         status: string;
         scheduled_at: Date | null;
+        duration_minutes: number | null;
         price_cents: number;
         checklist: { label: string; done: boolean }[];
         notes: string | null;
@@ -163,6 +169,7 @@ export class JobsService {
             client_id = ${input.clientId}, site_id = ${input.siteId ?? null},
             employee_id = ${input.employeeId ?? null}, service_id = ${input.serviceId ?? null},
             status = ${input.status}, scheduled_at = ${input.scheduledAt ?? null},
+            duration_minutes = ${input.durationMinutes ?? null},
             price_cents = ${input.priceCents}, checklist = ${checklistLiteral(input.checklist)},
             notes = ${input.notes ?? null}
           where id = ${id}
@@ -235,6 +242,7 @@ export class JobsService {
       service_id: string | null;
       status: string;
       scheduled_at: Date | null;
+      duration_minutes: number | null;
       price_cents: number;
       checklist: { label: string; done: boolean }[];
       notes: string | null;

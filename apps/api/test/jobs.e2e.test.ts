@@ -163,6 +163,50 @@ describe("CRUD zleceń", () => {
     });
   });
 
+  it("czas trwania: zapis, odczyt (GET, lista), zmiana i wyczyszczenie przez null", async () => {
+    const session = await registerAccount("czas-trwania");
+    const clientId = await createClient(session);
+    const base = { clientId, priceCents: 10000 };
+
+    const without = await post("/jobs", session, base);
+    expect(without.status, JSON.stringify(without.body)).toBe(201);
+    expect(without.body).toMatchObject({ durationMinutes: null });
+
+    const created = await post("/jobs", session, { ...base, durationMinutes: 90 });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = (created.body as { id: string }).id;
+    expect(created.body).toMatchObject({ durationMinutes: 90 });
+
+    const got = await authed("get", `/jobs/${id}`, session);
+    expect(got.body).toMatchObject({ durationMinutes: 90 });
+    const list = (await authed("get", "/jobs", session)).body as {
+      id: string;
+      durationMinutes: number | null;
+    }[];
+    expect(list.find((j) => j.id === id)?.durationMinutes).toBe(90);
+
+    const changed = await patch(`/jobs/${id}`, session, { ...base, durationMinutes: 120 });
+    expect(changed.body).toMatchObject({ durationMinutes: 120 });
+    const cleared = await patch(`/jobs/${id}`, session, { ...base, durationMinutes: null });
+    expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+    expect(cleared.body).toMatchObject({ durationMinutes: null });
+  });
+
+  it("walidacja: czas trwania 0 / 1441 / ułamek → 400 z polem", async () => {
+    const session = await registerAccount("walidacja-czas");
+    const clientId = await createClient(session);
+    const expected: [number, string][] = [
+      [0, "duration_invalid"],
+      [1.5, "duration_invalid"],
+      [1441, "duration_too_large"],
+    ];
+    for (const [durationMinutes, code] of expected) {
+      const res = await post("/jobs", session, { clientId, priceCents: 1000, durationMinutes });
+      expect(res.status, String(durationMinutes)).toBe(400);
+      expect(res.body).toEqual({ code: "validation.failed", fields: { durationMinutes: code } });
+    }
+  });
+
   it("usuwa zlecenie – potem 404", async () => {
     const session = await registerAccount("usun");
     const clientId = await createClient(session);
