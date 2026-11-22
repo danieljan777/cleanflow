@@ -160,6 +160,7 @@
     "doc_label_required": "Podaj nazwę dokumentu.",
     "doc_label_too_long": "Nazwa dokumentu może mieć najwyżej 200 znaków.",
     "expires_at_invalid": "Podaj poprawną datę (RRRR-MM-DD).",
+    "date_invalid": "Podaj poprawną datę (RRRR-MM-DD).",
     "client_id_invalid": "Wybierz klienta z listy.",
     "client_id_not_found": "Wybrany klient nie istnieje.",
     "site_id_invalid": "Nieprawidłowy obiekt.",

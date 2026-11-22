@@ -11,10 +11,11 @@ import {
   safeDateKey,
   todayKey,
   toKey,
+  yearMonth,
 } from "@/lib/calendar";
 import { TIME_ZONE } from "@/i18n/config";
 import { apiServerFetch } from "@/lib/api-server";
-import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { requireSession } from "@/lib/session";
 
 interface Job {
@@ -91,17 +92,8 @@ function parseMonthKey(value: string | undefined): string {
   return d.slice(0, 7);
 }
 
-function formatMonthLabelISO(isoMonth: string): string {
-  const [y, m] = isoMonth.split("-").map(Number);
-  return new Intl.DateTimeFormat("pl-PL", {
-    timeZone: TIME_ZONE,
-    month: "long",
-    year: "numeric",
-  }).format(new Date(Date.UTC(y, m - 1, 1, 12)));
-}
-
 function lastDayOfMonth(isoMonth: string): string {
-  const [y, m] = isoMonth.split("-").map(Number);
+  const [y, m] = yearMonth(isoMonth);
   const d = new Date(Date.UTC(y, m, 0, 12));
   return toKey(d);
 }
@@ -122,12 +114,12 @@ function startOfWeek(key: string): string {
 }
 
 function firstDayOfMonth(isoMonth: string): string {
-  const [y, m] = isoMonth.split("-").map(Number);
+  const [y, m] = yearMonth(isoMonth);
   return toKey(new Date(Date.UTC(y, m - 1, 1, 12)));
 }
 
 function monthOffset(isoMonth: string, delta: number): string {
-  const [y, m] = isoMonth.split("-").map(Number);
+  const [y, m] = yearMonth(isoMonth);
   const d = new Date(Date.UTC(y, m - 1 + delta, 1, 12));
   return toKey(d);
 }
@@ -157,7 +149,7 @@ export default async function CalendarPage({
     activeKey = parseDateKey(dateKeyRaw);
     activeMonth = activeKey.slice(0, 7);
   } else if (view === "miesiąc") {
-    activeMonth = parseMonthKey(monthKeyRaw) ?? todayKey().slice(0, 7);
+    activeMonth = parseMonthKey(monthKeyRaw);
     activeKey = activeMonth + "-01";
   } else {
     activeKey = parseDateKey(dateKeyRaw);
@@ -205,8 +197,8 @@ export default async function CalendarPage({
 
   const dayPrev = addDays(activeKey, -1);
   const dayNext = addDays(activeKey, 1);
-  const weekPrev = toKey(new Date(Date.UTC(activeKey.slice(0, 4), activeKey.slice(5, 7) - 1, 1, 12)));
-  const weekNext = toKey(new Date(Date.UTC(activeKey.slice(0, 4), activeKey.slice(5, 7) + 1, 1, 12)));
+  const weekPrev = addDays(activeKey, -7);
+  const weekNext = addDays(activeKey, 7);
   const monthPrev = monthOffset(activeMonth, -1);
   const monthNext = monthOffset(activeMonth, 1);
 
@@ -219,8 +211,8 @@ export default async function CalendarPage({
             {view === "dzień"
               ? formatDate(new Date(`${activeKey}T12:00:00`))
               : view === "miesiąc"
-              ? formatMonthLabel(activeMonth)
-              : formatWeekRange(monday)}
+                ? formatMonthLabel(activeMonth)
+                : formatWeekRange(monday)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -233,7 +225,10 @@ export default async function CalendarPage({
             </Link>
           ) : null}
           {view === "dzień" ? (
-            <Link href={`/kalendarz?od=${dayPrev}`} className="rounded-card border border-line px-3 py-2 text-sm">
+            <Link
+              href={`/kalendarz?od=${dayPrev}`}
+              className="rounded-card border border-line px-3 py-2 text-sm"
+            >
               {t("prevWeek")}
             </Link>
           ) : null}
@@ -241,27 +236,42 @@ export default async function CalendarPage({
             {t("today")}
           </Link>
           {view !== "dzień" ? (
-            <Link href={`/kalendarz?view=dzien&od=${dayNext}`} className="rounded-card border border-line px-3 py-2 text-sm">
+            <Link
+              href={`/kalendarz?view=dzien&od=${dayNext}`}
+              className="rounded-card border border-line px-3 py-2 text-sm"
+            >
               {t("nextDay")}
             </Link>
           ) : null}
           {view !== "dzień" ? (
-            <Link href={`/kalendarz?od=${weekPrev}`} className="rounded-card border border-line px-3 py-2 text-sm">
+            <Link
+              href={`/kalendarz?od=${weekPrev}`}
+              className="rounded-card border border-line px-3 py-2 text-sm"
+            >
               {t("prevWeek")}
             </Link>
           ) : null}
           {view !== "dzień" ? (
-            <Link href={`/kalendarz?od=${weekNext}`} className="rounded-card border border-line px-3 py-2 text-sm">
+            <Link
+              href={`/kalendarz?od=${weekNext}`}
+              className="rounded-card border border-line px-3 py-2 text-sm"
+            >
               {t("nextWeek")}
             </Link>
           ) : null}
           {view !== "dzień" ? (
-            <Link href={`/kalendarz?m=${monthPrev}`} className="rounded-card border border-line px-3 py-2 text-sm">
+            <Link
+              href={`/kalendarz?m=${monthPrev}`}
+              className="rounded-card border border-line px-3 py-2 text-sm"
+            >
               {t("prevMonth")}
             </Link>
           ) : null}
           {view !== "dzień" ? (
-            <Link href={`/kalendarz?m=${monthNext}`} className="rounded-card border border-line px-3 py-2 text-sm">
+            <Link
+              href={`/kalendarz?m=${monthNext}`}
+              className="rounded-card border border-line px-3 py-2 text-sm"
+            >
               {t("nextMonth")}
             </Link>
           ) : null}
@@ -279,7 +289,9 @@ export default async function CalendarPage({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold">{formatDate(new Date(`${activeKey}T12:00:00`))}</h2>
-              <p className="text-ink-muted">{t("dayView", { date: formatDate(new Date(`${activeKey}T12:00:00`)) })}</p>
+              <p className="text-ink-muted">
+                {t("dayView", { date: formatDate(new Date(`${activeKey}T12:00:00`)) })}
+              </p>
             </div>
             <Link href={`/kalendarz?od=${activeKey}`} className="text-sm text-accent underline">
               {t("dayViewToWeek")}
@@ -323,7 +335,9 @@ export default async function CalendarPage({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold">{formatMonthLabel(activeMonth)}</h2>
-              <p className="text-ink-muted">{t("monthView", { month: formatMonthLabel(activeMonth) })}</p>
+              <p className="text-ink-muted">
+                {t("monthView", { month: formatMonthLabel(activeMonth) })}
+              </p>
             </div>
             <Link href={`/kalendarz?m=${monthPrev}`} className="text-sm text-accent underline">
               {t("prevMonth")}
@@ -343,12 +357,14 @@ export default async function CalendarPage({
                         className={`flex flex-col gap-1 rounded-card p-2 text-center ${isTodayDay ? "bg-accent text-accent-ink" : inMonth ? "text-ink" : "text-ink-muted"}`}
                       >
                         <span className="text-sm font-bold">{key.slice(8, 10)}</span>
-                        {(dayJobs.length > 0 ? (
+                        {dayJobs.length > 0 ? (
                           <div className="flex flex-col gap-1 pl-1 text-xs">
                             {dayJobs.slice(0, 3).map((job) => (
                               <div key={job.id} className="flex items-center justify-between gap-2">
                                 <span className="text-ink-muted text-xs">
-                                  {formatDateTime(job.scheduledAt)}
+                                  {job.scheduledAt
+                                    ? TIME_FORMAT.format(new Date(job.scheduledAt))
+                                    : ""}
                                 </span>
                                 <span className="rounded bg-accent-soft px-1.5 py-0.5 text-xs font-bold text-accent">
                                   {ts(job.status as Parameters<typeof ts>[0])}
@@ -361,7 +377,7 @@ export default async function CalendarPage({
                               </p>
                             ) : null}
                           </div>
-                        ) : null)}
+                        ) : null}
                       </div>
                     );
                   })}
@@ -392,9 +408,7 @@ export default async function CalendarPage({
               <div key={day} className="flex flex-col gap-2">
                 <h2
                   className={`rounded-card px-2 py-1 text-sm font-bold ${
-                    day === today
-                      ? "bg-accent text-accent-ink"
-                      : "text-ink-muted"
+                    day === today ? "bg-accent text-accent-ink" : "text-ink-muted"
                   }`}
                 >
                   {formatDayLabel(day)}

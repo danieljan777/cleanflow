@@ -25,6 +25,12 @@ function parseKey(key: string): Date {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12));
 }
+/** Rok i miesiąc (1–12) z klucza "YYYY-MM…"; brakujące części → 1970 / styczeń. */
+export function yearMonth(key: string): [number, number] {
+  const [y, m] = key.split("-").map(Number);
+  return [y ?? 1970, m ?? 1];
+}
+
 export function toKey(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
@@ -55,8 +61,8 @@ export function addDays(key: string, n: number): string {
 
 /** Przesuń dzień o `n` miesięcy (np. 2026-01 → 2026-12). */
 export function addMonths(key: string, n: number): string {
-  const [y, m] = key.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m! - 1 + n, 1, 12));
+  const [y, m] = yearMonth(key);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1, 12));
   return toKey(d);
 }
 
@@ -106,7 +112,7 @@ export function formatWeekRange(mondayKey: string): string {
 
 /** Etykieta miesiąca do nagłówka, np. „listopada 2026” (dla klucza „YYYY-MM”). */
 export function formatMonthLabel(isoMonth: string): string {
-  const [y, m] = isoMonth.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m! - 1, 1, 12));
+  const [y, m] = yearMonth(isoMonth);
+  const d = new Date(Date.UTC(y, m - 1, 1, 12));
   return MONTH_FORMAT.format(d);
 }

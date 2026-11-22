@@ -109,6 +109,42 @@ describe("CRUD zleceń", () => {
     expect((list.body as { clientName: string }[]).map((j) => j.clientName)).toContain("Z listy");
   });
 
+  it("lista z ?od/?do filtruje po dniu warszawskim; zlecenia bez terminu zawsze wracają", async () => {
+    const session = await registerAccount("filtr-dat");
+    const clientId = await createClient(session, "Filtr dat");
+    const at = async (scheduledAt?: string) => {
+      const r = await post("/jobs", session, { clientId, priceCents: 1000, scheduledAt });
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      return (r.body as { id: string }).id;
+    };
+    const early = await at("2026-03-10T10:00:00+01:00");
+    const late = await at("2026-03-20T10:00:00+01:00");
+    // 23:30 UTC = 00:30 następnego dnia w Warszawie (CET) – musi wpaść w 15 marca, nie w 14.
+    const midnight = await at("2026-03-14T23:30:00Z");
+    const unscheduled = await at();
+    const ids = async (query: string) => {
+      const r = await authed("get", `/jobs${query}`, session);
+      expect(r.status, query).toBe(200);
+      return (r.body as { id: string }[]).map((j) => j.id).sort();
+    };
+
+    expect(await ids("")).toEqual([early, late, midnight, unscheduled].sort());
+    expect(await ids("?od=2026-03-15&do=2026-03-25")).toEqual([late, midnight, unscheduled].sort());
+    expect(await ids("?od=2026-03-14&do=2026-03-14")).toEqual([unscheduled]);
+    expect(await ids("?do=2026-03-12")).toEqual([early, unscheduled].sort());
+  });
+
+  it("lista: ?od/?do w złym formacie lub nieistniejąca data → 400 z polem (nie 500)", async () => {
+    const session = await registerAccount("filtr-zly");
+    for (const query of ["?od=wczoraj", "?do=2026-13-99", "?od=2026-03-01&od=2026-03-02"]) {
+      const r = await authed("get", `/jobs${query}`, session);
+      expect(r.status, query).toBe(400);
+      expect(r.body).toMatchObject({ code: "validation.failed" });
+    }
+    const bad = await authed("get", "/jobs?od=wczoraj", session);
+    expect(bad.body).toMatchObject({ fields: { od: "date_invalid" } });
+  });
+
   it("aktualizuje status i checklistę zlecenia", async () => {
     const session = await registerAccount("edycja");
     const clientId = await createClient(session);
