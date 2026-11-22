@@ -27,9 +27,41 @@ interface JobRow {
   notes: string | null;
   created_at: Date;
   updated_at: Date;
+  conflict_ids: string[];
 }
 
-const JOB_COLUMNS = sql`jobs.id, jobs.client_id, clients.name as client_name, jobs.site_id, jobs.employee_id, jobs.service_id, jobs.status, jobs.scheduled_at, jobs.duration_minutes, jobs.price_cents, jobs.checklist, jobs.notes, jobs.created_at, jobs.updated_at`;
+/**
+ * Zakończone/rozliczone zlecenia nie biorą udziału w kolizjach – historia nie generuje szumu.
+ * Parametry (a nie sklejony tekst), bo to wartości z kodu wstawiane do zapytania.
+ */
+const CLOSED_STATUSES = ["zakonczone", "rozliczone"] as const;
+const closedStatusesSql = sql.join(
+  CLOSED_STATUSES.map((s) => sql`${s}`),
+  sql`, `,
+);
+
+/**
+ * Kolizje ekip (Etap 2, krok 8c): ID INNYCH zleceń tego samego pracownika, których przedział
+ * `[start, start + czas)` nachodzi na przedział bieżącego. Przedziały są półotwarte – koniec jednego
+ * równy początkowi drugiego NIE jest kolizją. Liczone przy ODCZYCIE, więc edycja zlecenia A od
+ * razu zmienia wynik dla B (nic nie trzeba odświeżać). Zlecenie bez pracownika, terminu albo
+ * czasu trwania nie ma kolizji: NULL w porównaniu daje NULL, a `o.employee_id = jobs.employee_id`
+ * z NULL-em nigdy nie jest prawdą. Podzapytanie działa w kontekście firmy (RLS), więc widzi tylko
+ * zlecenia bieżącej firmy; indeks `jobs_employee_id_idx` zawęża skan do jednego pracownika.
+ * `jobs` w warunkach to alias zewnętrznego wiersza (także w `inserted`/`updated` z CTE).
+ */
+const CONFLICT_IDS = sql`coalesce((
+  select array_agg(o.id::text order by o.scheduled_at, o.id)
+  from jobs o
+  where o.id <> jobs.id
+    and o.employee_id = jobs.employee_id
+    and o.status not in (${closedStatusesSql})
+    and jobs.status not in (${closedStatusesSql})
+    and o.scheduled_at < jobs.scheduled_at + make_interval(mins => jobs.duration_minutes)
+    and jobs.scheduled_at < o.scheduled_at + make_interval(mins => o.duration_minutes)
+), '{}') as conflict_ids`;
+
+const JOB_COLUMNS = sql`jobs.id, jobs.client_id, clients.name as client_name, jobs.site_id, jobs.employee_id, jobs.service_id, jobs.status, jobs.scheduled_at, jobs.duration_minutes, jobs.price_cents, jobs.checklist, jobs.notes, jobs.created_at, jobs.updated_at, ${CONFLICT_IDS}`;
 const JOB_FROM = sql`from jobs join clients on clients.id = jobs.client_id`;
 
 function toJob(r: JobRow) {
@@ -48,6 +80,7 @@ function toJob(r: JobRow) {
     notes: r.notes,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    conflictIds: r.conflict_ids,
   };
 }
 
@@ -82,6 +115,7 @@ export class JobsService {
         notes: string | null;
         created_at: Date;
         updated_at: Date;
+        conflict_ids: string[];
       }>(sql`
         with inserted as (
           insert into jobs (
@@ -121,6 +155,7 @@ export class JobsService {
         notes: string | null;
         created_at: Date;
         updated_at: Date;
+        conflict_ids: string[];
       }>(sql`
         select ${JOB_COLUMNS} ${JOB_FROM}
         where true
@@ -163,6 +198,7 @@ export class JobsService {
         notes: string | null;
         created_at: Date;
         updated_at: Date;
+        conflict_ids: string[];
       }>(sql`
         with updated as (
           update jobs set
@@ -248,6 +284,7 @@ export class JobsService {
       notes: string | null;
       created_at: Date;
       updated_at: Date;
+      conflict_ids: string[];
     }>(sql`select ${JOB_COLUMNS} ${JOB_FROM} where jobs.id = ${id}`);
     const row = r.rows[0];
     if (!row) throw new ApiError(HttpStatus.NOT_FOUND, "jobs.not_found");

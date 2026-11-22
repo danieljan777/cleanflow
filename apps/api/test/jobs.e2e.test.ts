@@ -320,6 +320,143 @@ describe("walidacja odwołań (obiekt/pracownik/usługa)", () => {
   });
 });
 
+/**
+ * Etap 2, krok 8c-1: kolizje ekip jako OSTRZEŻENIE. `conflictIds` = ID innych zleceń tego samego
+ * pracownika, których przedział [start, start + czas) nachodzi na przedział zlecenia; liczone przy
+ * odczycie, zapis nigdy nie jest blokowany.
+ */
+describe("kolizje ekip (ostrzeżenie, nie blokada)", () => {
+  const at = (hhmm: string) => `2027-03-10T${hhmm}:00Z`;
+
+  async function setup(local: string) {
+    const session = await registerAccount(local);
+    const clientId = await createClient(session);
+    const employee = async (fullName: string) => {
+      const res = await post("/employees", session, {
+        fullName,
+        employmentType: "zlecenie",
+        rateType: "hourly",
+        rateCents: 3000,
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      return (res.body as { id: string }).id;
+    };
+    const job = async (fields: object) => {
+      const res = await post("/jobs", session, { clientId, priceCents: 1000, ...fields });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      return res.body as { id: string; conflictIds: string[] };
+    };
+    const conflicts = async (id: string) =>
+      ((await authed("get", `/jobs/${id}`, session)).body as { conflictIds: string[] }).conflictIds;
+    return { session, clientId, employee, job, conflicts };
+  }
+
+  it("nachodzące zlecenia tego samego pracownika wskazują się nawzajem, zapis przechodzi", async () => {
+    const { session, employee, job, conflicts } = await setup("kolizja-podstawa");
+    const employeeId = await employee("Ola");
+    const a = await job({ employeeId, scheduledAt: at("10:00"), durationMinutes: 90 });
+    expect(a.conflictIds).toEqual([]);
+    const b = await job({ employeeId, scheduledAt: at("11:00"), durationMinutes: 60 });
+    expect(b.conflictIds).toEqual([a.id]);
+    expect(await conflicts(a.id)).toEqual([b.id]);
+
+    const list = (await authed("get", "/jobs", session)).body as {
+      id: string;
+      conflictIds: string[];
+    }[];
+    expect(list.find((j) => j.id === a.id)?.conflictIds).toEqual([b.id]);
+    expect(list.find((j) => j.id === b.id)?.conflictIds).toEqual([a.id]);
+  });
+
+  it("styk przedziałów (koniec = start) NIE jest kolizją", async () => {
+    const { employee, job, conflicts } = await setup("kolizja-styk");
+    const employeeId = await employee("Ola");
+    const a = await job({ employeeId, scheduledAt: at("10:00"), durationMinutes: 90 }); // do 11:30
+    const c = await job({ employeeId, scheduledAt: at("11:30"), durationMinutes: 30 });
+    expect(c.conflictIds).toEqual([]);
+    expect(await conflicts(a.id)).toEqual([]);
+  });
+
+  it("brak kolizji: inny pracownik, brak pracownika, brak czasu trwania, brak terminu", async () => {
+    const { employee, job, conflicts } = await setup("kolizja-brak");
+    const e1 = await employee("Ola");
+    const e2 = await employee("Jan");
+    const a = await job({ employeeId: e1, scheduledAt: at("10:00"), durationMinutes: 90 });
+    const otherEmployee = await job({
+      employeeId: e2,
+      scheduledAt: at("10:00"),
+      durationMinutes: 90,
+    });
+    const unassignedA = await job({ scheduledAt: at("10:00"), durationMinutes: 90 });
+    const unassignedB = await job({ scheduledAt: at("10:00"), durationMinutes: 90 });
+    const noDuration = await job({ employeeId: e1, scheduledAt: at("10:30") });
+    const noDate = await job({ employeeId: e1, durationMinutes: 90 });
+
+    for (const j of [a, otherEmployee, unassignedA, unassignedB, noDuration, noDate]) {
+      expect(await conflicts(j.id), j.id).toEqual([]);
+    }
+  });
+
+  it("zlecenie zakończone lub rozliczone nie koliduje – w żadną stronę", async () => {
+    const { employee, job, conflicts } = await setup("kolizja-zamkniete");
+    const employeeId = await employee("Ola");
+    const open = await job({
+      employeeId,
+      scheduledAt: at("10:00"),
+      durationMinutes: 90,
+      status: "zaplanowane",
+    });
+    const done = await job({
+      employeeId,
+      scheduledAt: at("10:30"),
+      durationMinutes: 60,
+      status: "zakonczone",
+    });
+    const settled = await job({
+      employeeId,
+      scheduledAt: at("10:15"),
+      durationMinutes: 60,
+      status: "rozliczone",
+    });
+    for (const j of [open, done, settled]) expect(await conflicts(j.id), j.id).toEqual([]);
+  });
+
+  it("edycja jednego zlecenia od razu zmienia wynik dla drugiego (liczone przy odczycie)", async () => {
+    const { session, clientId, employee, job, conflicts } = await setup("kolizja-edycja");
+    const employeeId = await employee("Ola");
+    const a = await job({ employeeId, scheduledAt: at("10:00"), durationMinutes: 90 });
+    const b = await job({ employeeId, scheduledAt: at("11:00"), durationMinutes: 60 });
+    expect(await conflicts(a.id)).toEqual([b.id]);
+
+    const move = (hhmm: string) =>
+      patch(`/jobs/${b.id}`, session, {
+        clientId,
+        priceCents: 1000,
+        employeeId,
+        scheduledAt: at(hhmm),
+        durationMinutes: 60,
+      });
+    const away = await move("13:00");
+    expect(away.status, JSON.stringify(away.body)).toBe(200);
+    expect(away.body).toMatchObject({ conflictIds: [] });
+    expect(await conflicts(a.id)).toEqual([]);
+
+    const back = await move("10:30");
+    expect(back.body).toMatchObject({ conflictIds: [a.id] });
+    expect(await conflicts(a.id)).toEqual([b.id]);
+  });
+
+  it("conflictIds jest uporządkowane po terminie kolidujących zleceń", async () => {
+    const { employee, job, conflicts } = await setup("kolizja-kolejnosc");
+    const employeeId = await employee("Ola");
+    const a = await job({ employeeId, scheduledAt: at("10:00"), durationMinutes: 180 });
+    // Tworzone w kolejności „późne, wczesne”, żeby sortowanie po ID dawało inny wynik niż po terminie.
+    const late = await job({ employeeId, scheduledAt: at("11:00"), durationMinutes: 30 });
+    const early = await job({ employeeId, scheduledAt: at("10:30"), durationMinutes: 30 });
+    expect(await conflicts(a.id)).toEqual([early.id, late.id]);
+  });
+});
+
 describe("izolacja firm (RLS) z poziomu API", () => {
   it("firma B nie utworzy zlecenia dla klienta firmy A", async () => {
     const sessionA = await registerAccount("iso-a");
