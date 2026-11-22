@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { JobStatus } from "@cleanflow/shared";
+import { ConflictBadge } from "@/components/conflict-badge";
 import { TIME_ZONE } from "@/i18n/config";
 import { apiServerFetch } from "@/lib/api-server";
 import { addDays, dateKey, todayKey } from "@/lib/calendar";
@@ -16,6 +17,7 @@ interface Job {
   scheduledAt: string | null;
   durationMinutes: number | null;
   priceCents: number;
+  conflictIds: string[];
 }
 
 interface Employee {
@@ -114,6 +116,14 @@ export default async function JobsPage() {
                       <span className="block truncate text-sm text-ink-muted">{assignee}</span>
                     ) : showUnassigned ? (
                       <span className="block text-sm font-bold text-warn">{t("unassigned")}</span>
+                    ) : null}
+                    {j.conflictIds.length > 0 ? (
+                      <span className="mt-0.5 block">
+                        <ConflictBadge
+                          label={t("conflict.badge")}
+                          title={t("conflict.badgeTitle")}
+                        />
+                      </span>
                     ) : null}
                   </span>
                   <span className="order-3 text-sm text-ink-muted md:order-none">

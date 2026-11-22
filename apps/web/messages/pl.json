@@ -535,7 +535,12 @@
       "confirmYes": "Tak, usuń",
       "confirmNo": "Nie usuwaj"
     },
-    "notFound": "Nie znaleziono zlecenia."
+    "notFound": "Nie znaleziono zlecenia.",
+    "conflict": {
+      "badge": "Kolizja",
+      "badgeTitle": "Ten pracownik ma w tym czasie inne zlecenie.",
+      "heading": "Pracownik ma w tym czasie inne zlecenia"
+    }
   },
   "landing": {
     "metaTitle": "CleanFlow – CRM dla firm sprzątających",
@@ -608,6 +613,8 @@
     "emptyDay": "Brak zleceń.",
     "unassigned": "Nieprzypisany",
     "unknownEmployee": "Nieznany pracownik",
+    "conflict": "Kolizja",
+    "conflictAria": "kolizja ekip",
     "viewLabel": "Widok kalendarza",
     "viewDay": "Dzień",
     "viewWeek": "Tydzień",

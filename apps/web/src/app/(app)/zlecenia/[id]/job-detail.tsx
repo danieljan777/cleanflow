@@ -37,6 +37,7 @@ export interface JobDetailData {
   priceCents: number;
   checklist: JobChecklistItem[];
   notes: string | null;
+  conflictIds: string[];
 }
 
 export function JobDetail({

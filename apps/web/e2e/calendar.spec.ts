@@ -4,10 +4,9 @@ import { createAccount, loginViaApi } from "./support.ts";
 
 /**
  * Krok: kalendarz (Faza 1, MVP) – widoki dzień/tydzień/miesiąc zleceń z "/jobs".
- * Zakres świadomie ograniczony: BEZ wykrywania kolizji (zlecenia nie mają jeszcze pola
- * czasu trwania – tylko moment startu, więc nie da się policzyć nakładania się terminów)
- * i BEZ przeciągania zleceń myszą – to zostaje jako udokumentowany, świadomy dług wobec
- * pełnego zakresu z planu (3.4).
+ * Zakres świadomie ograniczony: BEZ przeciągania zleceń myszą – to zostaje jako udokumentowany,
+ * świadomy dług wobec pełnego zakresu z planu (3.4). Kolizje ekip (zlecenia mają już czas
+ * trwania) są w conflicts.spec.ts.
  */
 async function newClientAndJob(
   page: import("@playwright/test").Page,

@@ -18,6 +18,7 @@ import {
   todayKey,
   viewRange,
 } from "@/lib/calendar";
+import { ConflictBadge } from "@/components/conflict-badge";
 import { TIME_ZONE } from "@/i18n/config";
 import { apiServerFetch } from "@/lib/api-server";
 import { formatMoney } from "@/lib/format";
@@ -30,6 +31,7 @@ interface Job {
   status: string;
   scheduledAt: string | null;
   priceCents: number;
+  conflictIds: string[];
 }
 
 interface Employee {
@@ -53,10 +55,13 @@ function JobCard({
   job,
   employeeName,
   statusLabel,
+  conflictLabel,
 }: {
   job: Job;
   employeeName: string;
   statusLabel: string;
+  /** Ustawione tylko dla zlecenia z kolizją ekip (tekst plakietki). */
+  conflictLabel?: string | undefined;
 }) {
   return (
     <Link
@@ -69,8 +74,11 @@ function JobCard({
             {TIME_FORMAT.format(new Date(job.scheduledAt))}
           </span>
         ) : null}
-        <span className="rounded bg-accent-soft px-1.5 py-0.5 text-xs font-bold text-accent">
-          {statusLabel}
+        <span className="flex flex-wrap items-center justify-end gap-1">
+          {conflictLabel ? <ConflictBadge label={conflictLabel} /> : null}
+          <span className="rounded bg-accent-soft px-1.5 py-0.5 text-xs font-bold text-accent">
+            {statusLabel}
+          </span>
         </span>
       </div>
       <p className="font-bold">{job.clientName}</p>
@@ -129,7 +137,13 @@ export default async function CalendarPage({
   const label = (job: Job): string =>
     job.employeeId ? (employeeName.get(job.employeeId) ?? t("unknownEmployee")) : t("unassigned");
   const card = (job: Job) => (
-    <JobCard key={job.id} job={job} employeeName={label(job)} statusLabel={statusLabel(job)} />
+    <JobCard
+      key={job.id}
+      job={job}
+      employeeName={label(job)}
+      statusLabel={statusLabel(job)}
+      conflictLabel={job.conflictIds.length > 0 ? t("conflict") : undefined}
+    />
   );
 
   const title =
@@ -216,13 +230,16 @@ export default async function CalendarPage({
             {monthGrid(anchor).map(({ key, inMonth }) => {
               const dayJobs = byDay.get(key) ?? [];
               const long = formatDayLong(key);
+              const hasConflict = dayJobs.some((j) => j.conflictIds.length > 0);
               return (
                 <Link
                   key={key}
                   href={calendarHref("dzien", key)}
                   aria-label={
                     dayJobs.length > 0
-                      ? `${long}, ${t("jobsCount", { count: dayJobs.length })}`
+                      ? `${long}, ${t("jobsCount", { count: dayJobs.length })}${
+                          hasConflict ? `, ${t("conflictAria")}` : ""
+                        }`
                       : long
                   }
                   className={`flex min-h-16 flex-col gap-1 rounded-card border p-1.5 text-left hover:shadow-card-hover md:min-h-28 md:p-2 ${
@@ -236,6 +253,14 @@ export default async function CalendarPage({
                       <span className="hidden md:inline">
                         {t("jobsCount", { count: dayJobs.length })}
                       </span>
+                    </span>
+                  ) : null}
+                  {hasConflict ? (
+                    <span className="text-xs font-bold text-warn">
+                      <span className="md:hidden" aria-hidden="true">
+                        !
+                      </span>
+                      <span className="hidden md:inline">{t("conflict")}</span>
                     </span>
                   ) : null}
                   {dayJobs.length > 0 ? (
