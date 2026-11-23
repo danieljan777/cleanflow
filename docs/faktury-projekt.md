@@ -108,8 +108,10 @@ wiersze „przed”/„po” (`StanPrzed=1`) albo różnice. Błędny NIP nie po
 
 **Płatność [P]:** `FormaPlatnosci` 1 gotówka, 2 karta, 3 bon, 4 czek, 5 kredyt, 6 przelew, 7 mobilna; `Zaplacono`/`DataZaplaty`; `TerminPlatnosci/Termin`; `RachunekBankowy/NrRB`.
 
-**Rozliczenie kwot, zaokrąglenia [N]:** broszura **nie zawiera** reguł zaokrąglania (wyszukiwanie „zaokr” bez wyników). Opisuje tylko dwie metody wykazywania:
-od ceny netto (suma netto per stawka + VAT) albo od brutto (`KP = WB × SP/(100+SP)`, art. 106e ust. 7 i 8; `P_9B`/`P_11A`). **Wybór metody i zaokrąglenia musi zatwierdzić księgowy.** To najważniejsza otwarta decyzja modelu.
+**Rozliczenie kwot, zaokrąglenia:** broszura **nie zawiera** reguł zaokrąglania (wyszukiwanie „zaokr” bez wyników). Opisuje tylko dwie metody wykazywania:
+od ceny netto (suma netto per stawka + VAT) albo od brutto (`KP = WB × SP/(100+SP)`, art. 106e ust. 7 i 8; `P_9B`/`P_11A`).
+**Decyzja księgowego (2026-11-23): od netto**, jak zaimplementowano w `calculateInvoice` (krok 11b). Zaokrąglenie połówek (half-up) nie było
+osobnym pytaniem: księgowy uznał, że ma być „standardowo, jak się robi w Polsce” i nic nie dodał, więc zostaje half-up **[W: założenie, nie wyraźne potwierdzenie]**.
 
 **FA(2) vs FA(3) [N]:** nie porównywano. Z XSD [Ś]: nowe m.in. `Zalacznik`, `TypKorekty`, `KOR_ZAL`/`KOR_ROZ`, rozszerzony `Podmiot3`.
 
@@ -135,12 +137,13 @@ od ceny netto (suma netto per stawka + VAT) albo od brutto (`KP = WB × SP/(100+
 | **11e-0** | **Spike** KSeF na TEST (**wykonany 2026-11-23, wyniki w sekcji 7**, kod w `spikes/ksef/`)  | ryzyko techniczne zredukowane          |
 | **11e**   | Integracja KSeF: wysyłka, status, UPO, kolejka i ponowienia, tryby offline                 | wysokie                                |
 
-**Decyzje, które muszą zapaść przed 11b:** (a) metoda liczenia VAT i zaokrąglenia (netto vs brutto), (b) obsługa firm zwolnionych z VAT od startu, (c) precyzja ceny jednostkowej, (d) czy 11e-0 (spike) idzie przed 11c, bo wynik może zmienić model.
+**Decyzje przed 11b (rozstrzygnięte 2026-11-23):** (a) metoda liczenia VAT: **od netto** (decyzja księgowego), (b) firmy zwolnione z VAT obsługiwane od startu
+(stawka `zw` i podstawa w `P_19A` potwierdzone), (c) precyzja ceny: **grosze wystarczą**, (d) spike 11e-0 wykonany przed 11c (sekcja 7).
 
 ## 6. Czego NIE potwierdzono (lista otwartych pytań, stan po spike'u)
 
 - Wysokość i podstawa kar KSeF od 2027 r.
-- Reguły zaokrągleń VAT na fakturze (broszura milczy; KSeF **nie** kontroluje arytmetyki, patrz sekcja 7).
+- ~~Reguły zaokrągleń VAT~~ — metoda od netto potwierdzona przez księgowego; half-up przyjęte jako standard (bez wyraźnego potwierdzenia). KSeF **nie** kontroluje arytmetyki (sekcja 7), więc testy domenowe pozostają naszym zabezpieczeniem.
 - **Poświadczenia integratora na produkcji** (patrz sekcja 7.5): spike działał tylko na TEST z certyfikatem self-signed.
 - Limity req/s dla poszczególnych operacji (plik `limity/limity-api.md` pobrany, ale niewykorzystany).
 - Różnice FA(2) → FA(3), pełne wymagania dla `ZAL`/`ROZ`, `StanPrzed` w praktyce.
