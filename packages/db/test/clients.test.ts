@@ -181,3 +181,79 @@ describe("ograniczenia danych (CHECK)", () => {
     );
   });
 });
+
+describe("geokodowanie obiektów (krok 10a): CHECK", () => {
+  /** Wstawia obiekt z podanymi polami geokodowania (jako app, w kontekście firmy A). */
+  async function insertSite(
+    geo: {
+      latitude?: number | null;
+      longitude?: number | null;
+      accuracy?: number | null;
+      source?: string | null;
+      geocodedAt?: boolean;
+    } = {},
+  ): Promise<void> {
+    const clientId = await createClient(ids.A, { name: `Geo ${randomUUID().slice(0, 8)}` });
+    await withTenant(app, ids.A, (tx) =>
+      tx.execute(sql`
+        insert into client_sites (
+          tenant_id, client_id, label, address,
+          latitude, longitude, geocode_accuracy, geocode_source, geocoded_at
+        )
+        values (
+          ${ids.A}, ${clientId}, 'Obiekt', 'ul. Testowa 1, Warszawa',
+          ${geo.latitude ?? null}, ${geo.longitude ?? null}, ${geo.accuracy ?? null},
+          ${geo.source ?? null}, ${geo.geocodedAt ? sql`now()` : null}
+        )
+      `),
+    );
+  }
+  const full = {
+    latitude: 52.2375,
+    longitude: 21.0159,
+    accuracy: 0.8125,
+    source: "gugik-uug",
+    geocodedAt: true,
+  };
+
+  it("obiekt bez geokodowania (same NULL) i z kompletem pól – przyjęte", async () => {
+    await insertSite();
+    await insertSite(full);
+  });
+
+  it("niekompletne geokodowanie (część pól) – odrzucone", async () => {
+    for (const partial of [
+      { ...full, source: null },
+      { ...full, accuracy: null },
+      { ...full, geocodedAt: false },
+      { ...full, longitude: null },
+      { latitude: 52.2375 },
+    ]) {
+      await expectDrizzleError(
+        insertSite(partial),
+        CHECK_VIOLATION,
+        "client_sites_geocode_complete",
+      );
+    }
+  });
+
+  it("współrzędne i dokładność poza zakresem – odrzucone", async () => {
+    for (const bad of [
+      { ...full, latitude: 91 },
+      { ...full, latitude: -91 },
+      { ...full, longitude: 181 },
+      { ...full, accuracy: 1.1 },
+      { ...full, accuracy: -0.1 },
+    ]) {
+      await expectDrizzleError(insertSite(bad), CHECK_VIOLATION, "client_sites_geocode_range");
+    }
+  });
+
+  it("nieznane źródło geokodowania – odrzucone", async () => {
+    await expectDrizzleError(
+      insertSite({ ...full, source: "google" }),
+      CHECK_VIOLATION,
+      "client_sites_geocode_source_valid",
+    );
+  });
+});

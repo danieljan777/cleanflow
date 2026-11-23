@@ -74,6 +74,23 @@ const baseSchema = z.object({
   REGISTRY_TENANT_LIMIT_PER_HOUR: z.coerce.number().int().min(1).max(1_000).default(20),
 
   /**
+   * Geokodowanie adresów obiektów (krok 10a). DOMYŚLNIE WYŁĄCZONE („off”): adresy klientów (także osób
+   * prywatnych – dane osobowe) trafiają do zewnętrznej usługi dopiero po świadomym włączeniu, czyli po
+   * potwierdzeniu przez GUGiK warunków użycia komercyjnego, limitów i przetwarzania adresów.
+   */
+  GEOCODER_PROVIDER: z.enum(["off", "gugik-uug"]).default("off"),
+  /** Adres usługi UUG (GUGiK) bez końcowego „/”. */
+  GEOCODER_URL: z
+    .url()
+    .default("https://services.gugik.gov.pl/uug")
+    .transform((u) => u.replace(/\/+$/, "")),
+  GEOCODER_TIMEOUT_MS: z.coerce.number().int().min(500).max(30_000).default(8_000),
+  /** Najniższa akceptowana dokładność dopasowania (0,5–1,0). Niżej = „nie ustalono”, nie zgadujemy. */
+  GEOCODER_MIN_ACCURACY: z.coerce.number().min(0.5).max(1).default(0.8),
+  /** Ile geokodowań obiektów firma może wykonać na godzinę. */
+  GEOCODE_TENANT_LIMIT_PER_HOUR: z.coerce.number().int().min(1).max(1_000).default(60),
+
+  /**
    * Klucz główny 2FA: 32 losowe bajty w base64 (`openssl rand -base64 32`). Wymagany – bez
    * wartości domyślnej. Utrata klucza = konta z 2FA nie zalogują się (trzymać w sejfie z kopią).
    */

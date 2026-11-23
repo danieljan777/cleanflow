@@ -1,4 +1,5 @@
 export { isValidNip, normalizeNip } from "./nip.js";
+export { parsePolishAddress, type AddressParseError, type AddressParseResult } from "./address.js";
 export { DEMO_ACCOUNT } from "./demo.js";
 export {
   CLIENT_KINDS,

@@ -41,7 +41,8 @@ describe("migracje od zera", () => {
     expect(rows).toEqual([
       {
         table_name: "client_sites",
-        columns: "access_notes,address,client_id,created_at,id,label,tenant_id,updated_at",
+        columns:
+          "access_notes,address,client_id,created_at,geocode_accuracy,geocode_source,geocoded_at,id,label,latitude,longitude,tenant_id,updated_at",
       },
       {
         table_name: "clients",

@@ -20,6 +20,10 @@ import { EmployeesController } from "./employees/employees.controller.js";
 import { EmployeesService } from "./employees/employees.service.js";
 import { HealthController } from "./health/health.controller.js";
 import { DatabaseService } from "./infra/database.service.js";
+import { DisabledGeocoder, GEOCODER, type Geocoder } from "./geocoding/geocoder.js";
+import { GeocodingController } from "./geocoding/geocoding.controller.js";
+import { GeocodingService } from "./geocoding/geocoding.service.js";
+import { GugikUugGeocoder } from "./geocoding/gugik-uug.geocoder.js";
 import { ValkeyService } from "./infra/valkey.service.js";
 import { JobsController } from "./jobs/jobs.controller.js";
 import { JobsService } from "./jobs/jobs.service.js";
@@ -48,6 +52,7 @@ export class AppModule {
         JobsController,
         DashboardController,
         RegistryController,
+        GeocodingController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -68,6 +73,16 @@ export class AppModule {
         DashboardService,
         { provide: COMPANY_REGISTRY, useClass: MfVatRegistry },
         RegistryService,
+        {
+          provide: GEOCODER,
+          inject: [APP_CONFIG],
+          // Domyślnie wyłączony: adresy klientów nie opuszczają aplikacji bez świadomego włączenia.
+          useFactory: (config: AppConfig): Geocoder =>
+            config.GEOCODER_PROVIDER === "gugik-uug"
+              ? new GugikUugGeocoder(config)
+              : new DisabledGeocoder(),
+        },
+        GeocodingService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

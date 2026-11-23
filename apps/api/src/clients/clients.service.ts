@@ -29,12 +29,17 @@ interface SiteRow {
   label: string;
   address: string;
   access_notes: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  geocode_accuracy: number | null;
+  geocode_source: string | null;
+  geocoded_at: Date | null;
   created_at: Date;
   updated_at: Date;
 }
 
 const CLIENT_COLUMNS = sql`id, kind, name, nip, email, phone, notes, created_at, updated_at`;
-const SITE_COLUMNS = sql`id, client_id, label, address, access_notes, created_at, updated_at`;
+export const SITE_COLUMNS = sql`id, client_id, label, address, access_notes, latitude, longitude, geocode_accuracy, geocode_source, geocoded_at, created_at, updated_at`;
 
 function toClient(r: ClientRow) {
   return {
@@ -50,13 +55,18 @@ function toClient(r: ClientRow) {
   };
 }
 
-function toSite(r: SiteRow) {
+export function toSite(r: SiteRow) {
   return {
     id: r.id,
     clientId: r.client_id,
     label: r.label,
     address: r.address,
     accessNotes: r.access_notes,
+    latitude: r.latitude,
+    longitude: r.longitude,
+    geocodeAccuracy: r.geocode_accuracy,
+    geocodeSource: r.geocode_source,
+    geocodedAt: r.geocoded_at,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -123,6 +133,11 @@ export class ClientsService {
         label: string;
         address: string;
         access_notes: string | null;
+        latitude: number | null;
+        longitude: number | null;
+        geocode_accuracy: number | null;
+        geocode_source: string | null;
+        geocoded_at: Date | null;
         created_at: Date;
         updated_at: Date;
       }>(sql`select ${SITE_COLUMNS} from client_sites where client_id = ${id} order by label`);
@@ -173,6 +188,11 @@ export class ClientsService {
         label: string;
         address: string;
         access_notes: string | null;
+        latitude: number | null;
+        longitude: number | null;
+        geocode_accuracy: number | null;
+        geocode_source: string | null;
+        geocoded_at: Date | null;
         created_at: Date;
         updated_at: Date;
       }>(sql`
@@ -194,11 +214,23 @@ export class ClientsService {
         label: string;
         address: string;
         access_notes: string | null;
+        latitude: number | null;
+        longitude: number | null;
+        geocode_accuracy: number | null;
+        geocode_source: string | null;
+        geocoded_at: Date | null;
         created_at: Date;
         updated_at: Date;
       }>(sql`
         update client_sites set
-          label = ${input.label}, address = ${input.address}, access_notes = ${input.accessNotes ?? null}
+          label = ${input.label}, address = ${input.address}, access_notes = ${input.accessNotes ?? null},
+          -- Zmiana adresu zeruje lokalizację w całości (w SET kolumny oznaczają STARY wiersz):
+          -- współrzędne po starym adresie nie mogą zostać przy nowym miejscu.
+          latitude = case when address is distinct from ${input.address} then null else latitude end,
+          longitude = case when address is distinct from ${input.address} then null else longitude end,
+          geocode_accuracy = case when address is distinct from ${input.address} then null else geocode_accuracy end,
+          geocode_source = case when address is distinct from ${input.address} then null else geocode_source end,
+          geocoded_at = case when address is distinct from ${input.address} then null else geocoded_at end
         where id = ${siteId} and client_id = ${clientId}
         returning ${SITE_COLUMNS}
       `);

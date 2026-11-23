@@ -111,6 +111,14 @@
       "rate_limited": "Limit zapytań do rejestru został na dziś wyczerpany. Spróbuj ponownie później albo wpisz dane ręcznie.",
       "unavailable": "Rejestr podatników VAT jest chwilowo niedostępny. Spróbuj ponownie za chwilę albo wpisz dane ręcznie.",
       "demo_unavailable": "Na koncie demo pobieranie danych z rejestru jest wyłączone (wspólny, ograniczony limit zapytań)."
+    },
+    "geocode": {
+      "disabled": "Ustalanie lokalizacji jest wyłączone.",
+      "address_incomplete": "Nie da się ustalić lokalizacji z tego adresu. Podaj miejscowość, ulicę i numer, np. „ul. Złota 59, Warszawa”.",
+      "not_found": "Nie udało się pewnie ustalić lokalizacji tego adresu. Sprawdź pisownię ulicy i numer.",
+      "unavailable": "Usługa ustalania lokalizacji jest chwilowo niedostępna. Spróbuj ponownie za chwilę.",
+      "rate_limited": "Przekroczono limit ustalania lokalizacji. Spróbuj ponownie później.",
+      "address_changed": "Adres obiektu zmienił się w trakcie ustalania lokalizacji. Spróbuj jeszcze raz."
     }
   },
   "fieldErrors": {

@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -149,6 +150,10 @@ export const clients = pgTable(
   ],
 );
 
+/** Źródła współrzędnych obiektów (krok 10a); lista rośnie razem z kolejnymi geokoderami. */
+export const GEOCODE_SOURCES = ["gugik-uug"] as const;
+export type GeocodeSource = (typeof GEOCODE_SOURCES)[number];
+
 /**
  * Obiekt (lokalizacja) klienta – jeden klient może mieć wiele adresów
  * (np. sieć sklepów), każdy z własną instrukcją dostępu.
@@ -165,6 +170,18 @@ export const clientSites = pgTable(
     address: text("address").notNull(),
     /** Kody do alarmu, instrukcja dostępu dla ekipy – nie RODO wrażliwe, ale nie publiczne. */
     accessNotes: text("access_notes"),
+    /**
+     * Lokalizacja ustalona geokoderem (Etap 2, krok 10a), WGS84. Pięć pól geokodowania to ALBO
+     * komplet, ALBO nic (CHECK niżej) – nie ma „współrzędnych bez źródła i dokładności”. Zmiana
+     * adresu obiektu zeruje je w całości (patrz `ClientsService.updateSite`), żeby po starym adresie
+     * nie zostawała lokalizacja nowego miejsca.
+     */
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    /** Dokładność dopasowania zgłoszona przez geokoder, 0–1. */
+    geocodeAccuracy: doublePrecision("geocode_accuracy"),
+    geocodeSource: text("geocode_source", { enum: GEOCODE_SOURCES }),
+    geocodedAt: timestamp("geocoded_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -181,6 +198,19 @@ export const clientSites = pgTable(
     }).onDelete("cascade"),
     check("client_sites_label_length", sql`length(btrim(label)) between 1 and 200`),
     check("client_sites_address_length", sql`length(btrim(address)) between 1 and 500`),
+    check(
+      "client_sites_geocode_complete",
+      sql`(latitude is null and longitude is null and geocode_accuracy is null and geocode_source is null and geocoded_at is null)
+        or (latitude is not null and longitude is not null and geocode_accuracy is not null and geocode_source is not null and geocoded_at is not null)`,
+    ),
+    check(
+      "client_sites_geocode_range",
+      sql`latitude between -90 and 90 and longitude between -180 and 180 and geocode_accuracy between 0 and 1`,
+    ),
+    check(
+      "client_sites_geocode_source_valid",
+      sql`geocode_source in (${sqlList(GEOCODE_SOURCES)})`,
+    ),
   ],
 );
 
