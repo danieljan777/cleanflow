@@ -18,6 +18,7 @@ import { DashboardController } from "./dashboard/dashboard.controller.js";
 import { DashboardService } from "./dashboard/dashboard.service.js";
 import { EmployeesController } from "./employees/employees.controller.js";
 import { EmployeesService } from "./employees/employees.service.js";
+import { FeaturesController } from "./features/features.controller.js";
 import { HealthController } from "./health/health.controller.js";
 import { DatabaseService } from "./infra/database.service.js";
 import { DisabledGeocoder, GEOCODER, type Geocoder } from "./geocoding/geocoder.js";
@@ -53,6 +54,7 @@ export class AppModule {
         DashboardController,
         RegistryController,
         GeocodingController,
+        FeaturesController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },

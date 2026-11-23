@@ -469,3 +469,16 @@ describe("walidacja, wyłączenie, limity i awarie", () => {
     expect(hits).toHaveLength(0);
   });
 });
+
+describe("GET /features", () => {
+  it("geocoding: true przy włączonym dostawcy, false przy wyłączonym (domyślnie); bez sesji 401", async () => {
+    const session = await registerAccount("funkcje");
+    const get = (a: INestApplication, cookieValue?: string) => {
+      const r = request(server(a)).get("/features").set("Origin", ORIGIN);
+      return cookieValue ? r.set("Cookie", cookieValue) : r;
+    };
+    expect((await get(app, session)).body).toEqual({ geocoding: true });
+    expect((await get(appOff, session)).body).toEqual({ geocoding: false });
+    expect((await get(app)).status).toBe(401);
+  });
+});

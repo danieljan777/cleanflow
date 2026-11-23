@@ -11,8 +11,18 @@ import { fileURLToPath } from "node:url";
 import { loadRootEnv } from "@cleanflow/db";
 import { createTestDatabase } from "@cleanflow/db/testing";
 import { Redis } from "ioredis";
-import { API_PORT, MAILPIT_API, MF_PORT, MF_URL, STATE_FILE, WEB_URL } from "./config.ts";
+import {
+  API_PORT,
+  MAILPIT_API,
+  MF_PORT,
+  MF_URL,
+  STATE_FILE,
+  UUG_PORT,
+  UUG_URL,
+  WEB_URL,
+} from "./config.ts";
 import { startFakeMf } from "./fake-mf.ts";
+import { startFakeUug } from "./fake-uug.ts";
 
 loadRootEnv();
 const run = randomBytes(4).toString("hex");
@@ -20,6 +30,7 @@ const valkeyPrefix = `cf_e2e_${run}:`;
 const mailDomain = `r${run}.test.local`;
 
 const fakeMf = await startFakeMf(MF_PORT);
+const fakeUug = await startFakeUug(UUG_PORT);
 const db = await createTestDatabase();
 writeFileSync(STATE_FILE, JSON.stringify({ dbName: db.name, valkeyPrefix, mailDomain }));
 
@@ -36,6 +47,8 @@ const api = spawn(
       WEB_ORIGINS: WEB_URL,
       WEB_APP_URL: WEB_URL,
       MF_VAT_API_URL: MF_URL,
+      GEOCODER_PROVIDER: "gugik-uug",
+      GEOCODER_URL: UUG_URL,
     },
   },
 );
@@ -46,6 +59,7 @@ async function stop(code: number) {
   stopping = true;
   api.kill("SIGTERM");
   fakeMf.close();
+  fakeUug.close();
   const valkey = new Redis({
     host: "127.0.0.1",
     port: Number(process.env.VALKEY_PORT ?? 6379),

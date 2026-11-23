@@ -395,7 +395,18 @@
       "cancel": "Anuluj",
       "edit": "Edytuj",
       "delete": "Usuń",
-      "deleteConfirm": "Usunąć ten obiekt?"
+      "deleteConfirm": "Usunąć ten obiekt?",
+      "geocode": {
+        "button": "Ustal lokalizację",
+        "buttonAgain": "Ustal ponownie",
+        "pending": "Ustalanie…",
+        "statusNone": "Lokalizacja nieustalona.",
+        "statusDone": "Lokalizacja ustalona (dokładność {accuracy}, {date}).",
+        "mapShow": "Pokaż na mapie",
+        "mapFind": "Znajdź na mapie",
+        "newTab": "(otwiera OpenStreetMap w nowej karcie)",
+        "privacy": "Adres obiektu zostanie wysłany do usługi geokodowania GUGiK."
+      }
     },
     "registry": {
       "button": "Uzupełnij z rejestru",

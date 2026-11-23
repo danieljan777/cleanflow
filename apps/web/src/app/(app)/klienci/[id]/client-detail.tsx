@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { type SubmitEvent, useRef, useState } from "react";
 import { FormAlert, SubmitButton, TextField, useFocusFirstError } from "@/components/form";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
+import { useFeatures } from "@/lib/features";
 import {
   apiErrorsToForm,
   type FormErrors,
@@ -15,12 +16,19 @@ import {
 } from "@/lib/form";
 import { ClientFields } from "../client-fields";
 import { RegistryAddressPicker } from "../registry-address-picker";
+import { SiteLocation } from "./site-location";
 
 export interface ClientSite {
   id: string;
   label: string;
   address: string;
   accessNotes: string | null;
+  /** Lokalizacja ustalona geokoderem (krok 10a); komplet pól albo same `null`. */
+  latitude: number | null;
+  longitude: number | null;
+  geocodeAccuracy: number | null;
+  geocodeSource: string | null;
+  geocodedAt: string | null;
 }
 
 export interface ClientDetailData {
@@ -202,6 +210,7 @@ function SitesSection({
 }) {
   const t = useTranslations("clients.sites");
   const [sites, setSites] = useState(initialSites);
+  const features = useFeatures();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -243,6 +252,16 @@ function SitesSection({
                   {site.accessNotes ? (
                     <p className="text-sm text-ink-muted">{site.accessNotes}</p>
                   ) : null}
+                  <div className="mt-2">
+                    <SiteLocation
+                      clientId={clientId}
+                      site={site}
+                      geocodingEnabled={features?.geocoding === true}
+                      onUpdated={(updated) => {
+                        setSites((s) => s.map((x) => (x.id === updated.id ? updated : x)));
+                      }}
+                    />
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <button
