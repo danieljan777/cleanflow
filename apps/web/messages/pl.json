@@ -389,6 +389,27 @@
       "delete": "Usuń",
       "deleteConfirm": "Usunąć ten obiekt?"
     },
+    "registry": {
+      "button": "Uzupełnij z rejestru",
+      "pending": "Pobieranie…",
+      "nipRequired": "Wpisz NIP, żeby pobrać dane z rejestru.",
+      "heading": "Dane z rejestru podatników VAT",
+      "name": "Nazwa",
+      "status": "Status VAT",
+      "statusValue": {
+        "Czynny": "Czynny podatnik VAT",
+        "Zwolniony": "Zwolniony z VAT",
+        "Niezarejestrowany": "Niezarejestrowany jako podatnik VAT",
+        "unknown": "Nieznany"
+      },
+      "statusWarning": "Ten podmiot nie jest czynnym podatnikiem VAT – sprawdź to przed wystawieniem faktury.",
+      "regon": "REGON",
+      "krs": "KRS",
+      "address": "Adres z rejestru",
+      "fetchedAt": "Dane pobrano: {date}",
+      "nameFilled": "Nazwa została uzupełniona z rejestru.",
+      "useName": "Użyj nazwy z rejestru"
+    },
     "notFound": "Nie znaleziono klienta."
   },
   "services": {

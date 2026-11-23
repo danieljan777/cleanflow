@@ -11,13 +11,15 @@ import { fileURLToPath } from "node:url";
 import { loadRootEnv } from "@cleanflow/db";
 import { createTestDatabase } from "@cleanflow/db/testing";
 import { Redis } from "ioredis";
-import { API_PORT, MAILPIT_API, STATE_FILE, WEB_URL } from "./config.ts";
+import { API_PORT, MAILPIT_API, MF_PORT, MF_URL, STATE_FILE, WEB_URL } from "./config.ts";
+import { startFakeMf } from "./fake-mf.ts";
 
 loadRootEnv();
 const run = randomBytes(4).toString("hex");
 const valkeyPrefix = `cf_e2e_${run}:`;
 const mailDomain = `r${run}.test.local`;
 
+const fakeMf = await startFakeMf(MF_PORT);
 const db = await createTestDatabase();
 writeFileSync(STATE_FILE, JSON.stringify({ dbName: db.name, valkeyPrefix, mailDomain }));
 
@@ -33,6 +35,7 @@ const api = spawn(
       VALKEY_KEY_PREFIX: valkeyPrefix,
       WEB_ORIGINS: WEB_URL,
       WEB_APP_URL: WEB_URL,
+      MF_VAT_API_URL: MF_URL,
     },
   },
 );
@@ -42,6 +45,7 @@ async function stop(code: number) {
   if (stopping) return;
   stopping = true;
   api.kill("SIGTERM");
+  fakeMf.close();
   const valkey = new Redis({
     host: "127.0.0.1",
     port: Number(process.env.VALKEY_PORT ?? 6379),

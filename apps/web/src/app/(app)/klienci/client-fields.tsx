@@ -1,7 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useRef, useState } from "react";
 import { TextareaField, TextField } from "@/components/form";
+import { RegistryLookup } from "./registry-lookup";
 
 export interface ClientFieldValues {
   name?: string;
@@ -29,6 +31,10 @@ export function ClientFields({
 }) {
   const t = useTranslations("clients.form");
   const tk = useTranslations("clients.kind");
+  const nameRef = useRef<HTMLInputElement>(null);
+  const nipRef = useRef<HTMLInputElement>(null);
+  // Licznik edycji NIP-u: zmiana klucza resetuje panel „z rejestru” (patrz RegistryLookup).
+  const [nipEdits, setNipEdits] = useState(0);
 
   return (
     <>
@@ -55,17 +61,25 @@ export function ClientFields({
         name="name"
         label={t("name")}
         required
+        inputRef={nameRef}
         defaultValue={defaults?.name}
         error={errors.name}
       />
       {kind === "company" ? (
-        <TextField
-          name="nip"
-          label={t("nip")}
-          optional
-          defaultValue={defaults?.nip}
-          error={errors.nip}
-        />
+        <>
+          <TextField
+            name="nip"
+            label={t("nip")}
+            optional
+            inputRef={nipRef}
+            onChange={() => {
+              setNipEdits((n) => n + 1);
+            }}
+            defaultValue={defaults?.nip}
+            error={errors.nip}
+          />
+          <RegistryLookup key={nipEdits} nipRef={nipRef} nameRef={nameRef} />
+        </>
       ) : null}
       <TextField
         name="email"

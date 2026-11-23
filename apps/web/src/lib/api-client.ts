@@ -57,6 +57,7 @@ export async function apiCall<T = unknown>(
   };
 }
 
+export const apiGet = <T = unknown>(path: string) => apiCall<T>("GET", path);
 export const apiPost = <T = unknown>(path: string, body: unknown = {}) =>
   apiCall<T>("POST", path, body);
 export const apiPatch = <T = unknown>(path: string, body: unknown = {}) =>
