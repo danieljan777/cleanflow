@@ -189,7 +189,15 @@
     "duration_too_large": "Czas trwania może wynosić najwyżej 1440 minut (doba).",
     "price_required": "Podaj cenę.",
     "price_invalid": "Cena musi być liczbą całkowitą, nie mniejszą niż 0.",
-    "price_too_large": "Cena jest za wysoka."
+    "price_too_large": "Cena jest za wysoka.",
+    "line_name_required": "Podaj nazwę pozycji.",
+    "line_name_too_long": "Nazwa pozycji może mieć najwyżej 512 znaków.",
+    "line_unit_too_long": "Jednostka może mieć najwyżej 50 znaków.",
+    "quantity_invalid": "Ilość musi być większa od zera (do 3 miejsc po przecinku).",
+    "quantity_too_large": "Ilość jest za duża.",
+    "unit_price_invalid": "Cena jednostkowa musi być liczbą nie mniejszą niż 0.",
+    "unit_price_too_large": "Cena jednostkowa jest za wysoka.",
+    "vat_rate_invalid": "Wybierz stawkę VAT z listy."
   },
   "form": {
     "showPassword": "Pokaż hasło",

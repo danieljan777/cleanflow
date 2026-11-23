@@ -6,6 +6,9 @@ export { createTestDatabase, type TestDatabase } from "../src/testing.js";
 export const SQLSTATE = {
   CHECK_VIOLATION: "23514",
   UNIQUE_VIOLATION: "23505",
+  FOREIGN_KEY_VIOLATION: "23503",
+  /** `restrict_violation`: zmiana lub usunięcie czegoś, co jest chronione (np. wystawiona faktura). */
+  RESTRICT_VIOLATION: "23001",
   INSUFFICIENT_PRIVILEGE: "42501",
 } as const;
 

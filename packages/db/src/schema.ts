@@ -10,6 +10,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -56,6 +57,10 @@ export type Role = (typeof ROLES)[number];
 export const CLIENT_KINDS = ["individual", "company"] as const;
 export type ClientKind = (typeof CLIENT_KINDS)[number];
 
+/** Status VAT sprzedawcy: `exempt` = zwolnienie podmiotowe (art. 113 ustawy o VAT). */
+export const SELLER_VAT_STATUSES = ["active", "exempt"] as const;
+export type SellerVatStatus = (typeof SELLER_VAT_STATUSES)[number];
+
 /** Firma korzystająca z CleanFlow (najemca w modelu multi-tenant). */
 export const tenants = pgTable(
   "tenants",
@@ -67,6 +72,10 @@ export const tenants = pgTable(
     plan: text("plan", { enum: PLANS }).notNull().default("start"),
     /** Konto demo: integracje zewnętrzne (KSeF, SMS, płatności) zawsze w trybie atrapy. */
     isDemo: boolean("is_demo").notNull().default(false),
+    /** Status VAT firmy (Etap 3, krok 11b): `exempt` = zwolnienie podmiotowe, faktury ze stawką `zw`. */
+    vatStatus: text("vat_status", { enum: SELLER_VAT_STATUSES }).notNull().default("active"),
+    /** Podstawa prawna zwolnienia (pole `P_19A` FA(3)); wymagana dla `exempt`, zabroniona dla `active`. */
+    vatExemptionBasis: text("vat_exemption_basis"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -74,6 +83,14 @@ export const tenants = pgTable(
     check("tenants_name_length", sql`length(btrim(name)) between 1 and 200`),
     check("tenants_nip_format", sql`nip ~ '^[0-9]{10}$'`),
     check("tenants_plan_valid", sql`plan in (${sqlList(PLANS)})`),
+    check("tenants_vat_status_valid", sql`vat_status in (${sqlList(SELLER_VAT_STATUSES)})`),
+    check(
+      "tenants_vat_exemption_consistent",
+      // coalesce: dla NULL `length(btrim(NULL))` daje NULL, a CHECK przepuszcza NULL – bez niego
+      // `exempt` bez podstawy prawnej przeszedłby niezauważony.
+      sql`(vat_status = 'exempt' and coalesce(length(btrim(vat_exemption_basis)), 0) between 1 and 500)
+        or (vat_status <> 'exempt' and vat_exemption_basis is null)`,
+    ),
     uniqueIndex("tenants_nip_unique").on(sql`nip`),
   ],
 );
@@ -405,5 +422,276 @@ export const jobs = pgTable(
     check("jobs_status_valid", sql`status in (${sqlList(JOB_STATUSES)})`),
     check("jobs_price_nonnegative", sql`price_cents >= 0`),
     check("jobs_duration_minutes_positive", sql`duration_minutes is null or duration_minutes > 0`),
+  ],
+);
+
+/* ------------------------------------------------------------------------------------------------
+ * Faktury (Etap 3, krok 11b). Projekt i uzasadnienie: docs/faktury-projekt.md.
+ *
+ * - Kwoty w groszach, ilości w tysięcznych jednostki (liczby całkowite, bez błędów zmiennoprzecinkowych).
+ * - Faktura jest szkicem (`draft`) albo wystawioną (`issued`). WYSTAWIONA JEST NIEZMIENNA – pilnują tego
+ *   triggery z migracji 0019 (w bazie, nie tylko w aplikacji). Poprawia się ją fakturą korygującą (krok 11c-2).
+ * - Dane sprzedawcy i nabywcy to MIGAWKA z chwili wystawienia, bo dane klienta i firmy się zmieniają.
+ * - Reguły liczenia VAT (zaokrąglenia) są w `packages/shared/src/invoices.ts`, nie w bazie; baza pilnuje
+ *   spójności sum (brutto = netto + VAT, sumy pozycji = sumy faktury) przy wystawieniu.
+ * - Kolumn KSeF (numer, status wysyłki, UPO) tu nie ma – dojdą w kroku 11e, gdy będą potrzebne.
+ * ---------------------------------------------------------------------------------------------- */
+
+export const INVOICE_KINDS = ["VAT"] as const;
+export type InvoiceKind = (typeof INVOICE_KINDS)[number];
+
+export const INVOICE_STATUSES = ["draft", "issued"] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+/** Stawki jak w polu `P_12` FA(3): `0 KR` = 0% w kraju, `zw` = zwolnione od podatku. */
+export const INVOICE_VAT_RATES = ["23", "8", "5", "0 KR", "zw"] as const;
+export type InvoiceVatRate = (typeof INVOICE_VAT_RATES)[number];
+
+/** Kiedy numeracja zaczyna się od 1: co miesiąc, co rok albo nigdy. */
+export const INVOICE_RESET_PERIODS = ["month", "year", "none"] as const;
+export type InvoiceResetPeriod = (typeof INVOICE_RESET_PERIODS)[number];
+
+/**
+ * Seria numeracji faktur. `pattern` zawiera znaczniki `{N}` (numer kolejny, dokładnie raz), `{MM}`, `{RRRR}`
+ * (pełna walidacja w `isValidInvoicePattern` w shared; tu tylko minimalny strażnik). Numery z różnych serii
+ * nie mogą się zdublować, bo unikalność dotyczy (firma, rodzaj, numer) – tak samo jak w KSeF.
+ */
+export const invoiceSeries = pgTable(
+  "invoice_series",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    pattern: text("pattern").notNull(),
+    resetPeriod: text("reset_period", { enum: INVOICE_RESET_PERIODS }).notNull().default("month"),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("invoice_series_tenant_id_idx").on(t.tenantId),
+    // Cel kompozytowych FK z liczników i faktur (wzorzec clients_tenant_id_id_unique).
+    uniqueIndex("invoice_series_tenant_id_id_unique").on(t.tenantId, t.id),
+    uniqueIndex("invoice_series_tenant_name_unique").on(t.tenantId, t.name),
+    // Co najwyżej jedna seria domyślna na firmę.
+    uniqueIndex("invoice_series_one_default_per_tenant")
+      .on(t.tenantId)
+      .where(sql`is_default`),
+    check("invoice_series_name_length", sql`length(btrim(name)) between 1 and 100`),
+    check(
+      "invoice_series_pattern_has_counter",
+      // `{N}` dokładnie raz: długość wzorca minus długość po usunięciu `{N}` = 3 znaki.
+      sql`length(pattern) between 3 and 100
+        and length(pattern) - length(replace(pattern, '{N}', '')) = 3`,
+    ),
+    check("invoice_series_reset_valid", sql`reset_period in (${sqlList(INVOICE_RESET_PERIODS)})`),
+  ],
+);
+
+/**
+ * Liczniki numeracji: jeden wiersz na (seria, okres). Numer nadaje atomowy `INSERT … ON CONFLICT DO UPDATE`
+ * (blokada wiersza), więc równoległe wystawienia nie dostają tego samego numeru, a wystawienie faktury
+ * z datą z poprzedniego miesiąca nie cofa licznika bieżącego okresu. `period_key`: `RRRR-MM`, `RRRR` lub pusty.
+ */
+export const invoiceNumberCounters = pgTable(
+  "invoice_number_counters",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    seriesId: uuid("series_id").notNull(),
+    periodKey: text("period_key").notNull(),
+    lastNumber: integer("last_number").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.seriesId, t.periodKey] }),
+    foreignKey({
+      columns: [t.seriesId, t.tenantId],
+      foreignColumns: [invoiceSeries.id, invoiceSeries.tenantId],
+    }).onDelete("cascade"),
+    check(
+      "invoice_number_counters_period_key_format",
+      sql`period_key ~ '^([0-9]{4}(-[0-9]{2})?)?$'`,
+    ),
+    check("invoice_number_counters_last_number_positive", sql`last_number >= 1`),
+  ],
+);
+
+/**
+ * Faktura. Klient i seria mają złożone FK BEZ kaskady (NO ACTION): nie da się usunąć klienta ani serii, do
+ * których istnieje faktura (dokument księgowy trzeba przechowywać; API w kroku 11c pokaże czytelny błąd).
+ * Szkic ma numer NULL; numer, data wystawienia, migawka sprzedawcy i `issued_at` są wymagane dla `issued`.
+ */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: INVOICE_KINDS }).notNull().default("VAT"),
+    status: text("status", { enum: INVOICE_STATUSES }).notNull().default("draft"),
+    seriesId: uuid("series_id"),
+    /** Numer faktury (`P_2` FA(3)); NULL dla szkicu. Unikalny w obrębie (firma, rodzaj). */
+    number: text("number"),
+    clientId: uuid("client_id").notNull(),
+    /** Data wystawienia (`P_1`). */
+    issueDate: date("issue_date", { mode: "string" }),
+    /** Data dostawy towaru / wykonania usługi (`P_6`), gdy różna od daty wystawienia. */
+    saleDate: date("sale_date", { mode: "string" }),
+    /** Okres, którego dotyczy faktura (`OkresFa`) – usługi cykliczne, np. sprzątanie w danym miesiącu. */
+    periodFrom: date("period_from", { mode: "string" }),
+    periodTo: date("period_to", { mode: "string" }),
+    buyerName: text("buyer_name").notNull(),
+    buyerNip: text("buyer_nip"),
+    buyerAddressL1: text("buyer_address_l1"),
+    buyerAddressL2: text("buyer_address_l2"),
+    sellerName: text("seller_name"),
+    sellerNip: text("seller_nip"),
+    sellerAddressL1: text("seller_address_l1"),
+    sellerAddressL2: text("seller_address_l2"),
+    sellerVatStatus: text("seller_vat_status", { enum: SELLER_VAT_STATUSES }),
+    /** Podstawa zwolnienia (`P_19A`); wymagana, gdy któraś pozycja ma stawkę `zw`. */
+    exemptionBasis: text("exemption_basis"),
+    paymentDueDate: date("payment_due_date", { mode: "string" }),
+    /** Forma płatności jak w FA(3): 1 gotówka … 6 przelew, 7 mobilna. */
+    paymentForm: smallint("payment_form"),
+    bankAccount: text("bank_account"),
+    notes: text("notes"),
+    totalNetCents: integer("total_net_cents").notNull().default(0),
+    totalVatCents: integer("total_vat_cents").notNull().default(0),
+    /** Należność ogółem (`P_15`). */
+    totalGrossCents: integer("total_gross_cents").notNull().default(0),
+    issuedAt: timestamp("issued_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("invoices_tenant_id_idx").on(t.tenantId),
+    index("invoices_client_id_idx").on(t.clientId),
+    index("invoices_tenant_issue_date_idx").on(t.tenantId, t.issueDate),
+    // Cel kompozytowych FK z pozycji i podsumowania VAT.
+    uniqueIndex("invoices_tenant_id_id_unique").on(t.tenantId, t.id),
+    // Odpowiednik reguły KSeF (NIP sprzedawcy + rodzaj + numer); firma ma jeden NIP. NULL-e się nie kolidują.
+    uniqueIndex("invoices_tenant_kind_number_unique").on(t.tenantId, t.kind, t.number),
+    foreignKey({
+      columns: [t.clientId, t.tenantId],
+      foreignColumns: [clients.id, clients.tenantId],
+    }),
+    foreignKey({
+      columns: [t.seriesId, t.tenantId],
+      foreignColumns: [invoiceSeries.id, invoiceSeries.tenantId],
+    }),
+    check("invoices_kind_valid", sql`kind in (${sqlList(INVOICE_KINDS)})`),
+    check("invoices_status_valid", sql`status in (${sqlList(INVOICE_STATUSES)})`),
+    check("invoices_number_length", sql`number is null or length(btrim(number)) between 1 and 256`),
+    check("invoices_draft_has_no_number", sql`status = 'issued' or number is null`),
+    check("invoices_buyer_name_length", sql`length(btrim(buyer_name)) between 1 and 512`),
+    check("invoices_buyer_nip_format", sql`buyer_nip is null or buyer_nip ~ '^[0-9]{10}$'`),
+    check("invoices_seller_nip_format", sql`seller_nip is null or seller_nip ~ '^[0-9]{10}$'`),
+    check(
+      "invoices_text_lengths",
+      sql`length(buyer_address_l1) <= 512 and length(buyer_address_l2) <= 512
+        and length(seller_name) <= 512 and length(seller_address_l1) <= 512
+        and length(seller_address_l2) <= 512 and length(notes) <= 2000`,
+    ),
+    check(
+      "invoices_period_consistent",
+      sql`(period_from is null) = (period_to is null) and (period_from is null or period_from <= period_to)`,
+    ),
+    check("invoices_payment_form_valid", sql`payment_form is null or payment_form between 1 and 7`),
+    check(
+      "invoices_bank_account_format",
+      sql`bank_account is null or bank_account ~ '^[0-9]{10,34}$'`,
+    ),
+    check(
+      "invoices_seller_vat_status_valid",
+      sql`seller_vat_status is null or seller_vat_status in (${sqlList(SELLER_VAT_STATUSES)})`,
+    ),
+    check(
+      "invoices_exemption_basis_length",
+      sql`exemption_basis is null or length(btrim(exemption_basis)) between 1 and 500`,
+    ),
+    check("invoices_totals_consistent", sql`total_gross_cents = total_net_cents + total_vat_cents`),
+    check(
+      "invoices_vat_totals_nonnegative",
+      sql`kind <> 'VAT' or (total_net_cents >= 0 and total_vat_cents >= 0)`,
+    ),
+    check(
+      "invoices_issued_complete",
+      sql`status <> 'issued' or (
+        number is not null and series_id is not null and issue_date is not null and issued_at is not null
+        and seller_name is not null and seller_nip is not null and seller_address_l1 is not null
+        and seller_vat_status is not null)`,
+    ),
+  ],
+);
+
+/** Pozycja faktury. Wartość netto jest zapisana (nie przeliczana po wystawieniu) – patrz `calculateInvoice`. */
+export const invoiceLines = pgTable(
+  "invoice_lines",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id").notNull(),
+    /** Numer wiersza (`NrWierszaFa`), od 1. */
+    position: integer("position").notNull(),
+    name: text("name").notNull(),
+    unit: text("unit"),
+    /** Ilość w tysięcznych jednostki: 2,5 godz. = 2500. */
+    quantityMilli: integer("quantity_milli").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    vatRate: text("vat_rate", { enum: INVOICE_VAT_RATES }).notNull(),
+    netCents: integer("net_cents").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("invoice_lines_invoice_id_idx").on(t.invoiceId),
+    uniqueIndex("invoice_lines_invoice_position_unique").on(t.invoiceId, t.position),
+    foreignKey({
+      columns: [t.invoiceId, t.tenantId],
+      foreignColumns: [invoices.id, invoices.tenantId],
+    }).onDelete("cascade"),
+    check("invoice_lines_position_positive", sql`position >= 1`),
+    check("invoice_lines_name_length", sql`length(btrim(name)) between 1 and 512`),
+    check("invoice_lines_unit_length", sql`unit is null or length(btrim(unit)) between 1 and 50`),
+    check("invoice_lines_quantity_range", sql`quantity_milli between 1 and 100000000`),
+    check("invoice_lines_unit_price_range", sql`unit_price_cents between 0 and 100000000`),
+    check("invoice_lines_vat_rate_valid", sql`vat_rate in (${sqlList(INVOICE_VAT_RATES)})`),
+    check("invoice_lines_net_range", sql`net_cents between 0 and 1000000000`),
+  ],
+);
+
+/**
+ * Podsumowanie VAT faktury per stawka (pola `P_13_x`/`P_14_x`). Zapisane, a nie wyliczane na bieżąco, bo reguła
+ * zaokrągleń może się kiedyś zmienić, a wystawiona faktura musi zachować swoje kwoty.
+ */
+export const invoiceVatSummary = pgTable(
+  "invoice_vat_summary",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id").notNull(),
+    rate: text("rate", { enum: INVOICE_VAT_RATES }).notNull(),
+    netCents: integer("net_cents").notNull(),
+    vatCents: integer("vat_cents").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.invoiceId, t.rate] }),
+    foreignKey({
+      columns: [t.invoiceId, t.tenantId],
+      foreignColumns: [invoices.id, invoices.tenantId],
+    }).onDelete("cascade"),
+    check("invoice_vat_summary_rate_valid", sql`rate in (${sqlList(INVOICE_VAT_RATES)})`),
+    check(
+      "invoice_vat_summary_amounts_range",
+      sql`net_cents between 0 and 2000000000 and vat_cents >= 0`,
+    ),
+    check("invoice_vat_summary_zero_rate_no_vat", sql`rate not in ('0 KR', 'zw') or vat_cents = 0`),
   ],
 );

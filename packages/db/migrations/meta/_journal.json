@@ -127,6 +127,20 @@
       "when": 1795442166566,
       "tag": "0017_client_sites_geocode",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795471811110,
+      "tag": "0018_invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795471844202,
+      "tag": "0019_invoices_rls_guards",
+      "breakpoints": true
     }
   ]
 }

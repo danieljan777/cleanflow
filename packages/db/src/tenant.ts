@@ -12,6 +12,8 @@ export class InvalidTenantIdError extends Error {
 
 type Db = NodePgDatabase<Record<string, unknown>>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+/** Transakcja przekazywana do `withTenant` – dla funkcji pomocniczych działających w kontekście firmy. */
+export type TenantTx = Tx;
 
 /**
  * Wykonuje `fn` w transakcji z kontekstem firmy – polityki RLS widzą wtedy wyłącznie jej dane.

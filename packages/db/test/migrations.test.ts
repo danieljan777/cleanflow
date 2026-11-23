@@ -58,6 +58,28 @@ describe("migracje od zera", () => {
           "active,created_at,email,employment_type,full_name,id,languages,notes,phone,qualifications,rate_cents,rate_type,tenant_id,updated_at",
       },
       {
+        table_name: "invoice_lines",
+        columns:
+          "created_at,id,invoice_id,name,net_cents,position,quantity_milli,tenant_id,unit,unit_price_cents,vat_rate",
+      },
+      {
+        table_name: "invoice_number_counters",
+        columns: "last_number,period_key,series_id,tenant_id",
+      },
+      {
+        table_name: "invoice_series",
+        columns: "created_at,id,is_default,name,pattern,reset_period,tenant_id,updated_at",
+      },
+      {
+        table_name: "invoice_vat_summary",
+        columns: "invoice_id,net_cents,rate,tenant_id,vat_cents",
+      },
+      {
+        table_name: "invoices",
+        columns:
+          "bank_account,buyer_address_l1,buyer_address_l2,buyer_name,buyer_nip,client_id,created_at,exemption_basis,id,issue_date,issued_at,kind,notes,number,payment_due_date,payment_form,period_from,period_to,sale_date,seller_address_l1,seller_address_l2,seller_name,seller_nip,seller_vat_status,series_id,status,tenant_id,total_gross_cents,total_net_cents,total_vat_cents,updated_at",
+      },
+      {
         table_name: "jobs",
         columns:
           "checklist,client_id,created_at,duration_minutes,employee_id,id,notes,price_cents,scheduled_at,service_id,site_id,status,tenant_id,updated_at",
@@ -70,7 +92,7 @@ describe("migracje od zera", () => {
       },
       {
         table_name: "tenants",
-        columns: "created_at,id,is_demo,name,nip,plan,updated_at",
+        columns: "created_at,id,is_demo,name,nip,plan,updated_at,vat_exemption_basis,vat_status",
       },
       { table_name: "users", columns: "created_at,email,full_name,id,locale,updated_at" },
     ]);
