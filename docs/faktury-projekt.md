@@ -1,6 +1,7 @@
 # Faktury i KSeF: research i projekt (krok 11a)
 
-> Stan na **2026-11-23**. Notatka z researchu, **bez kodu**. Każdy fakt ma źródło i status:
+> Stan na **2026-11-23**. Notatka z researchu (11a) i wyników spike'a na KSeF TEST (11e-0, sekcja 7; kod w
+> `spikes/ksef/`, nie jest to kod produkcyjny). Każdy fakt ma źródło i status:
 > **[P]** potwierdzone w źródle pierwotnym (czytane bezpośrednio), **[Ś]** potwierdzone tylko w streszczeniu
 > narzędzia (nie czytane dosłownie), **[N]** niepotwierdzone / do sprawdzenia, **[W]** wniosek lub hipoteza autora.
 > To nie jest porada prawna ani podatkowa. Decyzje księgowe (zaokrąglenia, stawki, zwolnienia) powinien
@@ -68,12 +69,11 @@ Status, UPO i numer KSeF: dokumenty **nie czytane** [N].
 
 **Limity [P]:** faktura 1 MB (z załącznikiem 3 MB); 10 000 faktur w sesji; limity TEST = PROD; 429 z `Retry-After`. Wartości req/s i req/min: **nie** potwierdzono w czytanych plikach [N].
 
-**Integrator wielu podatników [N]:** w kontekście każdego NIP-u potrzebne jest uprawnienie (wzmianka o ZAW-FA). Pliki `uprawnienia.md`, `tokeny-ksef.md`,
-`certyfikaty-KSeF.md` **nie zostały przeczytane**. To **kluczowa luka** dla SaaS: musimy ustalić, jak firma sprzątająca nadaje CleanFlow uprawnienie
-i jak przechowujemy jej token lub certyfikat.
+**Integrator wielu podatników:** w kontekście każdego NIP-u potrzebne jest uprawnienie. Rozstrzygnięte w spike'u: patrz **sekcja 7.2** (potwierdzone na TEST).
+Otwarte zostaje poświadczenie integratora na produkcji (sekcja 7.5).
 
 **Biblioteki [P]:** oficjalne klienty C# i Java (`ksef-client-csharp`, `ksef-client-java`). **Klienta TypeScript nie znaleziono** [P]; mamy OpenAPI, ale generacja klienta nie została sprawdzona [N].
-Szyfrowanie (AES/RSA) i podpis XAdES trzeba więc będzie zrealizować w Node (moduł `crypto`) albo biblioteką; do oceny w 11e.
+Spike pokazał, że szyfrowanie (AES/RSA) i podpis XAdES da się zrealizować w Node (`node:crypto`) bez biblioteki (sekcja 7.1).
 
 ## 3. Schemat FA(3)
 
@@ -127,23 +127,71 @@ od ceny netto (suma netto per stawka + VAT) albo od brutto (`KP = WB × SP/(100+
 
 ## 5. Proponowany podział dalszych kroków
 
-| Krok      | Zakres                                                                                                                                                                                | Ryzyko                                      |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| **11b**   | Schemat DB: serie, faktury, pozycje, stawki, status VAT tenanta; migracja, RLS, testy bazy                                                                                            | niskie (poza decyzją o zaokrągleniach)      |
-| **11c**   | API: szkic → wystawienie (numeracja), korekta, lista, PDF/podgląd; walidacje kwot                                                                                                     | średnie                                     |
-| **11d**   | UI: lista faktur, formularz z klienta/zlecenia, odblokowanie menu „Faktury”                                                                                                           | średnie                                     |
-| **11e-0** | **Spike** KSeF na TEST: przeczytać nieprzeczytane pliki (uprawnienia, tokeny, certyfikaty, UPO, offline), wygenerować FA(3) XML, zwalidować z XSD, wysłać na `api-test` z self-signed | **wysokie** (kryptografia, brak klienta TS) |
-| **11e**   | Integracja KSeF: wysyłka, status, UPO, kolejka i ponowienia, tryby offline                                                                                                            | wysokie                                     |
+| Krok      | Zakres                                                                                     | Ryzyko                                 |
+| --------- | ------------------------------------------------------------------------------------------ | -------------------------------------- |
+| **11b**   | Schemat DB: serie, faktury, pozycje, stawki, status VAT tenanta; migracja, RLS, testy bazy | niskie (poza decyzją o zaokrągleniach) |
+| **11c**   | API: szkic → wystawienie (numeracja), korekta, lista, PDF/podgląd; walidacje kwot          | średnie                                |
+| **11d**   | UI: lista faktur, formularz z klienta/zlecenia, odblokowanie menu „Faktury”                | średnie                                |
+| **11e-0** | **Spike** KSeF na TEST (**wykonany 2026-11-23, wyniki w sekcji 7**, kod w `spikes/ksef/`)  | ryzyko techniczne zredukowane          |
+| **11e**   | Integracja KSeF: wysyłka, status, UPO, kolejka i ponowienia, tryby offline                 | wysokie                                |
 
 **Decyzje, które muszą zapaść przed 11b:** (a) metoda liczenia VAT i zaokrąglenia (netto vs brutto), (b) obsługa firm zwolnionych z VAT od startu, (c) precyzja ceny jednostkowej, (d) czy 11e-0 (spike) idzie przed 11c, bo wynik może zmienić model.
 
-## 6. Czego NIE potwierdzono (lista otwartych pytań)
+## 6. Czego NIE potwierdzono (lista otwartych pytań, stan po spike'u)
 
 - Wysokość i podstawa kar KSeF od 2027 r.
-- Reguły zaokrągleń VAT na fakturze (broszura milczy).
-- Sposób nadawania uprawnień integratorowi / przechowywania tokenów (pliki `uprawnienia.md`, `tokeny-ksef.md`, `certyfikaty-KSeF.md`, `sesja-sprawdzenie-stanu-i-pobranie-upo.md`, `tryby-offline.md` nieprzeczytane).
-- Format numeru KSeF i endpointy statusu/UPO (nieprzeczytane).
-- Metoda generowania testowego NIP; limity req/s dla poszczególnych operacji.
+- Reguły zaokrągleń VAT na fakturze (broszura milczy; KSeF **nie** kontroluje arytmetyki, patrz sekcja 7).
+- **Poświadczenia integratora na produkcji** (patrz sekcja 7.5): spike działał tylko na TEST z certyfikatem self-signed.
+- Limity req/s dla poszczególnych operacji (plik `limity/limity-api.md` pobrany, ale niewykorzystany).
 - Różnice FA(2) → FA(3), pełne wymagania dla `ZAL`/`ROZ`, `StanPrzed` w praktyce.
+- Sesja wsadowa, tryby offline/offline24 w praktyce (kody QR, certyfikat typu `Offline`): opisane w dokumentacji, **nie testowane**.
 - Okres przechowywania faktur i wymogi archiwizacji (poza zakresem researchu).
-- Strony MF po datach ostatniej modyfikacji mogły się zmienić.
+- Strony MF po datach ostatniej modyfikacji mogły się zmienić; API zmienia się często (changelog do 2.10.0).
+
+## 7. Wyniki spike'a 11e-0 (KSeF TEST, 2026-11-23)
+
+Kod: [spikes/ksef/](../spikes/ksef/README.md) (Node bez zależności npm, wyłącznie `api-test.ksef.mf.gov.pl`).
+Wszystko poniżej **uruchomiłem i zaobserwowałem** (oznaczone [T]), chyba że napisano inaczej. Dokumentacja pobrana z oficjalnego repozytorium
+[CIRFMF/ksef-api](https://github.com/CIRFMF/ksef-api).
+
+### 7.1 Co działa
+
+- **[T] Podpis XAdES-BES bez biblioteki.** Złożyłem go ręcznie z `node:crypto` + `xmllint --exc-c14n` (kanonikalizacja) + `openssl` (certyfikat self-signed). KSeF przyjął podpis za pierwszym razem.
+  **Kontrola negatywna:** po zmianie NIP w podpisanym dokumencie KSeF odpowiada 400/9105 „Nieprawidłowa wartość skrótu dla referencji”, a po zmianie wartości podpisu „The signature is not intact!”. Serwer więc faktycznie weryfikuje podpis.
+- **[T] Uwierzytelnienie na TEST** certyfikatem z `serialNumber=TINPL-<NIP>`, losowym (poprawnym) NIP-em, **bez wcześniejszego zakładania danych testowych** (`/testdata/*` nie było potrzebne). Przepływ `challenge → xades-signature → status → token/redeem`.
+- **[T] FA(3):** faktura sprzątania (23%, `OkresFa`) przechodzi walidację z oficjalnym XSD **offline** (`xmllint --nonet`) i jest przyjęta przez KSeF. Kontrola negatywna XSD: usunięcie `P_2` lub zmiana nazwy `P_13_1` powoduje błąd walidacji.
+- **[T] Wysyłka:** szyfrowanie AES-256-CBC (PKCS#7) + klucz AES szyfrowany RSA-OAEP (SHA-256) certyfikatem MF z `GET /security/public-key-certificates` (`usage=SymmetricKeyEncryption`, `publicKeyId`) działa z `node:crypto`.
+  Status faktury `150 Trwa przetwarzanie` → `200 Sukces` przy kolejnym odpytaniu po 2 s (weryfikacja **asynchroniczna**, trzeba odpytywać). Po zamknięciu sesji dostępne UPO faktury i UPO sesji (XML z numerem KSeF, skrótem dokumentu, datami).
+- **[T] Numer KSeF** ma 35 znaków `NIP-RRRRMMDD-12 znaków hex-CRC8`; moja implementacja CRC-8 (wielomian 0x07) z dokumentacji zgadza się z numerami nadanymi przez KSeF.
+
+### 7.2 Model SaaS / integratora: **potwierdzony** [T]
+
+1. Firma B (CleanFlow, NIP B) loguje się w kontekście firmy A **bez uprawnienia**: odmowa (status uwierzytelnienia 415).
+2. Firma A (właściciel) nadaje B uprawnienie `InvoiceWrite` przez `POST /permissions/entities/grants` (HTTP 202, operacja asynchroniczna, po chwili 200).
+3. B loguje się w kontekście A i **wystawia fakturę ze sprzedawcą A**: przyjęta, numer KSeF z NIP-em A.
+4. B wysyła fakturę z NIP-em sprzedawcy **innym niż kontekst**: odrzucona, status 410 „Nieprawidłowy zakres uprawnień”.
+
+Wniosek [W]: onboarding firmy w CleanFlow musi obejmować krok „nadaj uprawnienie `InvoiceWrite` (opcjonalnie `InvoiceRead`) podmiotowi CleanFlow (NIP)”. Rolę właściciela ma firma-klient. CleanFlow potrzebuje **jednego własnego poświadczenia**, a nie tokenu na każdego klienta.
+Dla biur rachunkowych istnieje też nadawanie pośrednie (`/permissions/indirect/grants`) (dokumentacja, nie testowane).
+
+### 7.3 Czego KSeF NIE sprawdza (konsekwencje dla nas) [T]
+
+- **Arytmetyki:** faktura z `P_15 = 1229.00` przy netto 1000.00 + VAT 230.00 została **przyjęta**, podobnie faktura z VAT `230.01` zamiast `230.00`. **Poprawność kwot i zaokrągleń jest w całości po naszej stronie** i wymaga własnych testów domenowych. KSeF nas przed błędem nie uchroni.
+- **Duplikatów** pilnuje globalnie: ponowna wysyłka tego samego pliku daje 440 „Duplikat faktury” z numerem KSeF pierwszej. Wg dokumentacji kryterium to **NIP sprzedawcy + `RodzajFaktury` + `P_2`**, a unikalność trwa 10 lat. Numeracja musi być więc unikalna per sprzedawca i rodzaj, także gdy wystawia kilka osób.
+- Wg dokumentacji (nie testowane): kontrola sumy NIP tylko na produkcji, `P_1` nie może być późniejsza niż data przyjęcia, plik UTF-8 bez BOM, bez instrukcji przetwarzania XML.
+
+### 7.4 Wnioski dla projektu (wpływ na 11b–11e)
+
+- **Brak klienta TypeScript nie jest blokadą:** cały przepływ (uwierzytelnienie, szyfrowanie, wysyłka, status, UPO) zbudowałem w ok. 380 liniach (`lib.mjs` + `flow.mjs`, z komentarzami) z `node:crypto`, `openssl` i `xmllint`. Do produkcji warto zamienić `xmllint`/`openssl` na bibliotekę (podpis XML i certyfikaty) i objąć to testami z fixture'ami. To osobna decyzja (nowa zależność).
+- **Wysyłka musi być asynchroniczna i idempotentna** (kolejka, ponowienia, odpytywanie statusu 150 → 200, obsługa przejściowych błędów sieci: jeden timeout zdarzył się już w teście). Duplikat 440 działa jako ochrona przed podwójną wysyłką.
+- **Walidacja XSD w CI** jest tania i wykrywa błędy struktury przed wysyłką, ale nie wykrywa błędów kwot (7.3).
+- **Model danych (sekcja 4) zostaje bez zmian**, dochodzą: unikalność `(NIP sprzedawcy, rodzaj, numer)`, pole `ksef_reference` (numer referencyjny faktury w sesji) oraz wynik przetwarzania (kod i szczegóły statusu).
+
+### 7.5 Ryzyka i pytania otwarte po spike'u [N]
+
+1. **Poświadczenia CleanFlow na produkcji.** Self-signed działa tylko na TEST. Na produkcji uwierzytelnianie wymaga certyfikatu kwalifikowanego, pieczęci, Profilu Zaufanego albo certyfikatu KSeF; ten ostatni można uzyskać tylko „we własnym imieniu”
+   po uwierzytelnieniu pierwszym ze wskazanych (dokumentacja `certyfikaty-KSeF.md`). **CleanFlow jako firma (z NIP) musi więc mieć własne poświadczenie**. Alternatywa: każda firma-klient generuje token KSeF i przekazuje go nam (token to „poufny sekret”). Wybór modelu to **decyzja produktowa i prawna**, a nie techniczna.
+2. **Jak klient nadaje uprawnienie** na produkcji (Aplikacja Podatnika KSeF czy własny ekran w CleanFlow przez API). Wymaga uwierzytelnienia klienta jego własnym poświadczeniem.
+3. **Przechowywanie i rotacja** poświadczeń (certyfikat KSeF ważny do 2 lat wg stron MF [Ś]), klucza prywatnego i tokenów (szyfrowanie, rotacja, audyt).
+4. **Środowisko DEMO** używa prawdziwych danych uwierzytelniających, więc nie nadaje się do testów bez prawdziwego NIP-u i uprawnień. Zostaje TEST do automatyzacji.
+5. **Zmienność API:** changelog do wersji 2.10.0 (16.11.2026), część operacji ma terminy wycofania (np. stare operacje tokenów do 30.09.2027 [Ś]). Integrację trzeba przypiąć do wersji i śledzić changelog.
