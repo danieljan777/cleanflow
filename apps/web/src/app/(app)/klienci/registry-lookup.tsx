@@ -1,18 +1,17 @@
 "use client";
 
-import { type CompanyLookup, isValidNip, normalizeNip } from "@cleanflow/shared";
 import { useTranslations } from "next-intl";
-import { type RefObject, useEffect, useRef, useState } from "react";
-import { apiGet } from "@/lib/api-client";
-import { useErrorMessages } from "@/lib/form";
+import { type RefObject, useState } from "react";
 import { formatDateInSentence } from "@/lib/format";
+import { registryAddresses, useRegistryLookup } from "./use-registry-lookup";
 
 /**
  * „Uzupełnij z rejestru” (Etap 2, krok 9b): pobiera dane firmy po NIP z rejestru podatników VAT
  * (`GET /api/registry/nip/:nip`, patrz apps/api/src/registry). Pola formularza klienta są
  * niekontrolowane, więc NIP czytamy z jego `<input>`, a nazwę ustawiamy bezpośrednio w DOM –
  * zapis formularza i tak czyta wartości z DOM. Komponent jest montowany z `key` zmienianym przy
- * każdej edycji NIP-u: reset stanu usuwa panel ze starymi danymi i odrzuca spóźnioną odpowiedź.
+ * każdej edycji NIP-u: reset stanu usuwa panel ze starymi danymi, a `useRegistryLookup` odrzuca
+ * spóźnioną odpowiedź.
  *
  * Nic nie nadpisujemy po cichu: nazwę uzupełniamy automatycznie tylko wtedy, gdy pole jest puste;
  * w innym razie użytkownik dostaje przycisk „Użyj nazwy z rejestru”. Przy każdym błędzie
@@ -26,51 +25,17 @@ export function RegistryLookup({
   nameRef: RefObject<HTMLInputElement | null>;
 }) {
   const t = useTranslations("clients.registry");
-  const msg = useErrorMessages();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<CompanyLookup | null>(null);
+  const { pending, error, result, lookup } = useRegistryLookup();
   const [nameFilled, setNameFilled] = useState(false);
-  // Po zmianie NIP-u komponent jest remontowany – spóźniona odpowiedź dla starego numeru nie może
-  // już ani pokazać panelu, ani uzupełnić nazwy w formularzu.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
 
-  async function lookup() {
-    if (pending) return;
-    const raw = nipRef.current?.value.trim() ?? "";
-    setResult(null);
+  async function run() {
     setNameFilled(false);
-    if (raw === "") {
-      setError(t("nipRequired"));
-      return;
-    }
-    if (!isValidNip(raw)) {
-      setError(msg.field("nip_invalid"));
-      return;
-    }
-    setError(null);
-    setPending(true);
-    try {
-      const res = await apiGet<CompanyLookup>(`/registry/nip/${normalizeNip(raw)}`);
-      if (!mounted.current) return;
-      if (!res.ok) {
-        setError(msg.general(res.code, res.retryAfterS));
-        return;
-      }
-      setResult(res.data);
-      const name = nameRef.current;
-      if (name?.value.trim() === "") {
-        name.value = res.data.name;
-        setNameFilled(true);
-      }
-    } finally {
-      setPending(false);
+    const data = await lookup(nipRef.current?.value ?? "");
+    if (!data) return;
+    const name = nameRef.current;
+    if (name?.value.trim() === "") {
+      name.value = data.name;
+      setNameFilled(true);
     }
   }
 
@@ -81,9 +46,7 @@ export function RegistryLookup({
   }
 
   // Oba adresy z rejestru; gdy są takie same (częste), pokazujemy jeden.
-  const addresses = result
-    ? [...new Set([result.residenceAddress, result.workingAddress].filter((a) => a !== null))]
-    : [];
+  const addresses = result ? registryAddresses(result) : [];
   const statusKey = result?.statusVat ?? "unknown";
 
   return (
@@ -93,7 +56,7 @@ export function RegistryLookup({
           type="button"
           disabled={pending}
           onClick={() => {
-            void lookup();
+            void run();
           }}
           className="rounded-card border border-line px-4 py-2 text-sm disabled:opacity-50"
         >

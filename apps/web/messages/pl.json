@@ -408,7 +408,13 @@
       "address": "Adres z rejestru",
       "fetchedAt": "Dane pobrano: {date}",
       "nameFilled": "Nazwa została uzupełniona z rejestru.",
-      "useName": "Użyj nazwy z rejestru"
+      "useName": "Użyj nazwy z rejestru",
+      "addressButton": "Pobierz adres z rejestru",
+      "addressUse": "Użyj adresu: {address}",
+      "addressFilled": "Adres uzupełniony z rejestru.",
+      "addressHint": "To adres z rejestru. Jeśli sprzątacie w innym miejscu, wpisz go ręcznie.",
+      "noAddress": "Rejestr nie podaje adresu tej firmy.",
+      "defaultSiteLabel": "Siedziba"
     },
     "notFound": "Nie znaleziono klienta."
   },

@@ -14,6 +14,7 @@ import {
   validate,
 } from "@/lib/form";
 import { ClientFields } from "../client-fields";
+import { RegistryAddressPicker } from "../registry-address-picker";
 
 export interface ClientSite {
   id: string;
@@ -37,7 +38,11 @@ export function ClientDetail({ client }: { client: ClientDetailData }) {
   return (
     <>
       <EditClientForm client={client} />
-      <SitesSection clientId={client.id} initialSites={client.sites} />
+      <SitesSection
+        clientId={client.id}
+        nip={client.kind === "company" ? client.nip : null}
+        initialSites={client.sites}
+      />
       <DeleteClientSection clientId={client.id} />
     </>
   );
@@ -187,9 +192,12 @@ function DeleteClientSection({ clientId }: { clientId: string }) {
 
 function SitesSection({
   clientId,
+  nip,
   initialSites,
 }: {
   clientId: string;
+  /** NIP zapisany przy kliencie firmowym (źródło adresu z rejestru); `null` = brak przycisku. */
+  nip: string | null;
   initialSites: ClientSite[];
 }) {
   const t = useTranslations("clients.sites");
@@ -212,6 +220,7 @@ function SitesSection({
             <li key={site.id}>
               <SiteForm
                 clientId={clientId}
+                nip={nip}
                 site={site}
                 onSaved={(updated) => {
                   setSites((s) => s.map((x) => (x.id === updated.id ? updated : x)));
@@ -262,6 +271,7 @@ function SitesSection({
       {adding ? (
         <SiteForm
           clientId={clientId}
+          nip={nip}
           onSaved={(created) => {
             setSites((s) => [...s, created]);
             setAdding(false);
@@ -287,11 +297,13 @@ function SitesSection({
 
 function SiteForm({
   clientId,
+  nip,
   site,
   onSaved,
   onCancel,
 }: {
   clientId: string;
+  nip: string | null;
   site?: ClientSite;
   onSaved: (site: ClientSite) => void;
   onCancel: () => void;
@@ -299,6 +311,8 @@ function SiteForm({
   const t = useTranslations("clients.sites");
   const msg = useErrorMessages();
   const formRef = useRef<HTMLFormElement>(null);
+  const labelRef = useRef<HTMLInputElement>(null);
+  const addressRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
   useFocusFirstError(errors.fields, formRef);
@@ -345,6 +359,7 @@ function SiteForm({
         name="label"
         label={t("label")}
         required
+        inputRef={labelRef}
         defaultValue={site?.label}
         error={errors.fields.label}
       />
@@ -352,9 +367,11 @@ function SiteForm({
         name="address"
         label={t("address")}
         required
+        inputRef={addressRef}
         defaultValue={site?.address}
         error={errors.fields.address}
       />
+      {nip ? <RegistryAddressPicker nip={nip} addressRef={addressRef} labelRef={labelRef} /> : null}
       <TextField
         name="accessNotes"
         label={t("accessNotes")}
