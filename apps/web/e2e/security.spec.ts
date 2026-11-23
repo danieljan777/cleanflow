@@ -176,7 +176,11 @@ test.describe("2FA włączone", () => {
     await page.getByRole("button", { name: "Wygeneruj nowe kody zapasowe" }).click();
     await page.getByLabel("Kod z aplikacji (6 cyfr)").fill(totp(secret));
     await page.getByRole("button", { name: "Wygeneruj", exact: true }).click();
-    const fresh = await page.getByTestId("recovery-codes").getByRole("listitem").allTextContents();
+    // `allTextContents()` nie czeka na elementy – bez asercji przed odczytem lista, która jeszcze się
+    // nie wyrenderowała (wolniejsze CI), dawała pustą tablicę i „Received length: 0”.
+    const items = page.getByTestId("recovery-codes").getByRole("listitem");
+    await expect(items).toHaveCount(10);
+    const fresh = await items.allTextContents();
     expect(fresh).toHaveLength(10);
     expect(fresh.some((c) => old.includes(c))).toBe(false);
     await page.getByLabel("Zapisałem kody w bezpiecznym miejscu").check();
