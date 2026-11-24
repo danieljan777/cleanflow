@@ -10,6 +10,7 @@ import { MfaService } from "./auth/mfa.service.js";
 import { OriginGuard } from "./auth/origin.guard.js";
 import { PasswordService } from "./auth/password.service.js";
 import { RateLimiter } from "./auth/rate-limiter.js";
+import { RolesGuard } from "./auth/roles.guard.js";
 import { SessionStore } from "./auth/session.store.js";
 import { ClientsController } from "./clients/clients.controller.js";
 import { ClientsService } from "./clients/clients.service.js";
@@ -35,6 +36,8 @@ import { RegistryController } from "./registry/registry.controller.js";
 import { RegistryService } from "./registry/registry.service.js";
 import { ServicesController } from "./services/services.controller.js";
 import { ServicesService } from "./services/services.service.js";
+import { TenantProfileController } from "./tenant/tenant-profile.controller.js";
+import { TenantProfileService } from "./tenant/tenant-profile.service.js";
 
 @Module({})
 export class AppModule {
@@ -55,6 +58,7 @@ export class AppModule {
         RegistryController,
         GeocodingController,
         FeaturesController,
+        TenantProfileController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -85,9 +89,12 @@ export class AppModule {
               : new DisabledGeocoder(),
         },
         GeocodingService,
-        // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja.
+        TenantProfileService,
+        // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja, na końcu role.
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: AuthGuard },
+        // Po AuthGuard: potrzebuje `req.auth` z aktualną rolą. Endpointy bez @Roles przepuszcza.
+        { provide: APP_GUARD, useClass: RolesGuard },
       ],
       exports: [APP_CONFIG, DatabaseService, ValkeyService],
     };

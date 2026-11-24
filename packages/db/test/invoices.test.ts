@@ -180,6 +180,44 @@ describe("tenants: status VAT", () => {
     );
   });
 
+  describe("adres i rachunek bankowy (krok 11c-1)", () => {
+    const setProfile = (column: string, value: string | null) =>
+      admin.query(`update tenants set ${column} = $2 where id = $1`, [ids.A, value]);
+
+    it.each(["address_line1", "address_line2"])(
+      "%s: 512 znaków przechodzi, 513 – nie",
+      async (column) => {
+        await setProfile(column, "x".repeat(512));
+        await expectPgError(
+          setProfile(column, "x".repeat(513)),
+          CHECK_VIOLATION,
+          "tenants_address_length",
+        );
+        await setProfile(column, null);
+      },
+    );
+
+    it.each([
+      "abc",
+      "123456789",
+      "1".repeat(35),
+      "PL61109010140000071219812874",
+      "61 1090 1014 0000",
+    ])("rachunek %j – odrzucony (tylko 10–34 cyfr bez spacji i prefiksu)", async (value) => {
+      await expectPgError(
+        setProfile("bank_account", value),
+        CHECK_VIOLATION,
+        "tenants_bank_account_format",
+      );
+    });
+
+    it("rachunek: 10 i 34 cyfry oraz NULL przechodzą", async () => {
+      await setProfile("bank_account", "1".repeat(10));
+      await setProfile("bank_account", "1".repeat(34));
+      await setProfile("bank_account", null);
+    });
+  });
+
   it("odrzuca nieznany status", async () => {
     await expectPgError(setVat(ids.A, "inny", null), CHECK_VIOLATION, "tenants_vat_status_valid");
   });

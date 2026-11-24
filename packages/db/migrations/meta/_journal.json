@@ -141,6 +141,13 @@
       "when": 1795471844202,
       "tag": "0019_invoices_rls_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795480742873,
+      "tag": "0020_tenant_profile",
+      "breakpoints": true
     }
   ]
 }

@@ -76,10 +76,23 @@ export const tenants = pgTable(
     vatStatus: text("vat_status", { enum: SELLER_VAT_STATUSES }).notNull().default("active"),
     /** Podstawa prawna zwolnienia (pole `P_19A` FA(3)); wymagana dla `exempt`, zabroniona dla `active`. */
     vatExemptionBasis: text("vat_exemption_basis"),
+    /** Adres siedziby jak w FA(3): `AdresL1` (ulica i numer) i `AdresL2` (kod pocztowy i miejscowość). */
+    addressLine1: text("address_line1"),
+    addressLine2: text("address_line2"),
+    /** Rachunek bankowy do faktur (`NrRB`): 10–34 cyfry, bez spacji i prefiksu kraju. */
+    bankAccount: text("bank_account"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   () => [
+    check(
+      "tenants_address_length",
+      sql`length(address_line1) <= 512 and length(address_line2) <= 512`,
+    ),
+    check(
+      "tenants_bank_account_format",
+      sql`bank_account is null or bank_account ~ '^[0-9]{10,34}$'`,
+    ),
     check("tenants_name_length", sql`length(btrim(name)) between 1 and 200`),
     check("tenants_nip_format", sql`nip ~ '^[0-9]{10}$'`),
     check("tenants_plan_valid", sql`plan in (${sqlList(PLANS)})`),

@@ -92,7 +92,8 @@ describe("migracje od zera", () => {
       },
       {
         table_name: "tenants",
-        columns: "created_at,id,is_demo,name,nip,plan,updated_at,vat_exemption_basis,vat_status",
+        columns:
+          "address_line1,address_line2,bank_account,created_at,id,is_demo,name,nip,plan,updated_at,vat_exemption_basis,vat_status",
       },
       { table_name: "users", columns: "created_at,email,full_name,id,locale,updated_at" },
     ]);

@@ -83,10 +83,15 @@
       "reset_token_invalid": "Link do ustawienia hasła jest nieważny, wygasł albo został już użyty. Poproś o nowy.",
       "too_many_attempts": "Zbyt wiele prób. Spróbuj ponownie później.",
       "unauthenticated": "Sesja wygasła. Zaloguj się ponownie.",
-      "demo_locked": "To konto demo – te ustawienia są wyłączone, żeby inni testerzy mogli dalej z niego korzystać."
+      "demo_locked": "To konto demo – te ustawienia są wyłączone, żeby inni testerzy mogli dalej z niego korzystać.",
+      "forbidden": "Nie masz uprawnień do tej operacji."
     },
     "tenant": {
       "nip_taken": "Firma z tym numerem NIP jest już zarejestrowana."
+    },
+    "profile": {
+      "nip_locked": "NIP firmy został już ustawiony i nie można go zmienić. Skontaktuj się z pomocą techniczną.",
+      "not_found": "Nie znaleziono profilu firmy."
     },
     "validation": {
       "failed": "Popraw zaznaczone pola."
@@ -197,7 +202,14 @@
     "quantity_too_large": "Ilość jest za duża.",
     "unit_price_invalid": "Cena jednostkowa musi być liczbą nie mniejszą niż 0.",
     "unit_price_too_large": "Cena jednostkowa jest za wysoka.",
-    "vat_rate_invalid": "Wybierz stawkę VAT z listy."
+    "vat_rate_invalid": "Wybierz stawkę VAT z listy.",
+    "address_line1_too_long": "Adres (ulica i numer) może mieć najwyżej 512 znaków.",
+    "address_line2_too_long": "Adres (kod pocztowy i miejscowość) może mieć najwyżej 512 znaków.",
+    "bank_account_invalid": "Numer rachunku powinien mieć od 10 do 34 cyfr (spacje i prefiks PL są pomijane).",
+    "vat_status_invalid": "Wybierz status VAT firmy z listy.",
+    "vat_exemption_basis_required": "Podaj podstawę prawną zwolnienia z VAT.",
+    "vat_exemption_basis_not_allowed": "Podstawę zwolnienia podaje się tylko dla firmy zwolnionej z VAT.",
+    "vat_exemption_basis_too_long": "Podstawa zwolnienia może mieć najwyżej 500 znaków."
   },
   "form": {
     "showPassword": "Pokaż hasło",

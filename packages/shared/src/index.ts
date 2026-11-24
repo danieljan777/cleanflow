@@ -21,6 +21,7 @@ export {
   type RateType,
 } from "./employees.js";
 export { JOB_STATUSES, jobSchema, type JobInput, type JobStatus } from "./jobs.js";
+export { tenantProfileSchema, type TenantProfileInput } from "./tenant-profile.js";
 export {
   calculateInvoice,
   formatInvoiceNumber,
