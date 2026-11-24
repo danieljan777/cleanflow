@@ -2,9 +2,9 @@ import { HttpStatus, Injectable } from "@nestjs/common";
 import { withTenant } from "@cleanflow/db";
 import type { TenantProfileInput } from "@cleanflow/shared";
 import { sql } from "drizzle-orm";
-import pg from "pg";
 import { ApiError } from "../auth/errors.js";
 import { DatabaseService } from "../infra/database.service.js";
+import { pgErrorOf } from "../infra/pg-error.js";
 
 /** Forma wiersza w bazie (snake_case). */
 interface ProfileRow {
@@ -35,13 +35,6 @@ function toProfile(r: ProfileRow) {
     vatStatus: r.vat_status,
     vatExemptionBasis: r.vat_exemption_basis,
   };
-}
-
-/** Błąd PostgreSQL z wyjątku; drizzle opakowuje błąd sterownika, a właściwy jest w `cause`. */
-function pgErrorOf(e: unknown): pg.DatabaseError | undefined {
-  if (e instanceof pg.DatabaseError) return e;
-  const cause = (e as { cause?: unknown } | null)?.cause;
-  return cause instanceof pg.DatabaseError ? cause : undefined;
 }
 
 /**

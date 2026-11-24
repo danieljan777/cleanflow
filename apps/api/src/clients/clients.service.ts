@@ -4,6 +4,7 @@ import type { ClientInput, ClientSiteInput } from "@cleanflow/shared";
 import { sql } from "drizzle-orm";
 import { ApiError } from "../auth/errors.js";
 import { DatabaseService } from "../infra/database.service.js";
+import { pgErrorOf } from "../infra/pg-error.js";
 
 /**
  * Forma wiersza w bazie (snake_case). `tx.execute<T>()` wymaga, żeby `T` miał (niejawną)
@@ -171,10 +172,19 @@ export class ClientsService {
   }
 
   async remove(tenantId: string, id: string): Promise<void> {
-    await withTenant(this.db.db, tenantId, async (tx) => {
-      const r = await tx.execute(sql`delete from clients where id = ${id}`);
-      if (r.rowCount === 0) throw new ApiError(HttpStatus.NOT_FOUND, "clients.not_found");
-    });
+    try {
+      await withTenant(this.db.db, tenantId, async (tx) => {
+        const r = await tx.execute(sql`delete from clients where id = ${id}`);
+        if (r.rowCount === 0) throw new ApiError(HttpStatus.NOT_FOUND, "clients.not_found");
+      });
+    } catch (e) {
+      // Faktura to dokument księgowy: klucz obcy (bez kaskady) nie pozwala usunąć klienta, który ją ma.
+      const dbError = pgErrorOf(e);
+      if (dbError?.code === "23503" && dbError.constraint?.startsWith("invoices_")) {
+        throw new ApiError(HttpStatus.CONFLICT, "clients.has_invoices");
+      }
+      throw e;
+    }
   }
 
   async addSite(tenantId: string, clientId: string, input: ClientSiteInput) {

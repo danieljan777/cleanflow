@@ -27,6 +27,8 @@ import { GeocodingController } from "./geocoding/geocoding.controller.js";
 import { GeocodingService } from "./geocoding/geocoding.service.js";
 import { GugikUugGeocoder } from "./geocoding/gugik-uug.geocoder.js";
 import { ValkeyService } from "./infra/valkey.service.js";
+import { InvoicesController } from "./invoices/invoices.controller.js";
+import { InvoicesService } from "./invoices/invoices.service.js";
 import { JobsController } from "./jobs/jobs.controller.js";
 import { JobsService } from "./jobs/jobs.service.js";
 import { MailService } from "./mail/mail.service.js";
@@ -59,6 +61,7 @@ export class AppModule {
         GeocodingController,
         FeaturesController,
         TenantProfileController,
+        InvoicesController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -90,6 +93,7 @@ export class AppModule {
         },
         GeocodingService,
         TenantProfileService,
+        InvoicesService,
         // Kolejność ma znaczenie: najpierw Origin (CSRF), potem sesja, na końcu role.
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: AuthGuard },

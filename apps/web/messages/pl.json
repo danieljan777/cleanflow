@@ -99,7 +99,13 @@
     "tooManyRetryIn": "Zbyt wiele prób. Spróbuj ponownie za {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}}.",
     "clients": {
       "not_found": "Nie znaleziono klienta.",
-      "site_not_found": "Nie znaleziono obiektu."
+      "site_not_found": "Nie znaleziono obiektu.",
+      "has_invoices": "Nie można usunąć klienta, dla którego wystawiono faktury."
+    },
+    "invoices": {
+      "not_found": "Nie znaleziono faktury.",
+      "client_not_found": "Nie znaleziono klienta wskazanego na fakturze.",
+      "immutable": "Wystawionej faktury nie można zmienić ani usunąć. Wystaw fakturę korygującą."
     },
     "services": {
       "not_found": "Nie znaleziono usługi."
@@ -209,7 +215,18 @@
     "vat_status_invalid": "Wybierz status VAT firmy z listy.",
     "vat_exemption_basis_required": "Podaj podstawę prawną zwolnienia z VAT.",
     "vat_exemption_basis_not_allowed": "Podstawę zwolnienia podaje się tylko dla firmy zwolnionej z VAT.",
-    "vat_exemption_basis_too_long": "Podstawa zwolnienia może mieć najwyżej 500 znaków."
+    "vat_exemption_basis_too_long": "Podstawa zwolnienia może mieć najwyżej 500 znaków.",
+    "buyer_name_required": "Podaj nazwę nabywcy.",
+    "buyer_name_too_long": "Nazwa nabywcy może mieć najwyżej 512 znaków.",
+    "buyer_address_line1_too_long": "Adres nabywcy (ulica i numer) może mieć najwyżej 512 znaków.",
+    "buyer_address_line2_too_long": "Adres nabywcy (kod pocztowy i miejscowość) może mieć najwyżej 512 znaków.",
+    "exemption_basis_too_long": "Podstawa zwolnienia może mieć najwyżej 500 znaków.",
+    "period_incomplete": "Podaj obie daty okresu albo żadnej.",
+    "period_invalid": "Data początku okresu nie może być późniejsza niż data końca.",
+    "payment_form_invalid": "Wybierz formę płatności z listy.",
+    "lines_too_many": "Faktura może mieć najwyżej 100 pozycji.",
+    "invoice_total_too_large": "Wartość faktury jest za duża.",
+    "limit_invalid": "Limit musi być liczbą całkowitą od 1 do 200."
   },
   "form": {
     "showPassword": "Pokaż hasło",

@@ -34,7 +34,7 @@ const nip = z
   .refine((v) => v === undefined || isValidNip(v), { error: "nip_invalid" });
 
 /** Rachunek bankowy: spacje i prefiks „PL” są usuwane; zostaje 10–34 cyfr (jak `NrRB` w FA(3)). */
-const bankAccount = z
+export const bankAccountField = z
   .string()
   .trim()
   .nullish()
@@ -47,7 +47,7 @@ export const tenantProfileSchema = z
     nip,
     addressLine1: optionalText("address_line1", 512),
     addressLine2: optionalText("address_line2", 512),
-    bankAccount,
+    bankAccount: bankAccountField,
     vatStatus: z.enum(SELLER_VAT_STATUSES, { error: "vat_status_invalid" }),
     /** Podstawa prawna zwolnienia z VAT (pole `P_19A` FA(3)); wymagana dla `exempt`, zabroniona dla `active`. */
     vatExemptionBasis: optionalText("vat_exemption_basis", 500),
